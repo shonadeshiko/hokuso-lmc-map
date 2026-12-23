@@ -82,6 +82,10 @@ dl.facts dd{margin:0;font-weight:600}
 .near .st{display:inline-block;font-size:11px;border-radius:10px;padding:0 8px;background:#e1f3ec;color:var(--teal);font-weight:700;margin-right:4px}
 .near .st.done{background:#e8eef1;color:var(--muted)}
 .near .st.dm{background:#fff1d6;color:#8a4b00}
+.detail{margin:4px 0;font-size:13px}
+.detail summary{cursor:pointer;color:var(--teal);font-weight:600}
+.links{margin:4px 0;font-size:13px}
+.lnk{background:none;border:0;padding:0;color:var(--teal);text-decoration:underline;font-size:13px;cursor:pointer}
 .sourcenote{font-size:12px;color:var(--muted);margin-top:14px}
 
 /* その他ビュー */
@@ -571,12 +575,21 @@ function placeHtml() {
 }
 
 const NEAR_KM = 5;
+const safeUrl = (u) => (/^https?:\/\//i.test(u) ? u : null);
+// 事例の任意項目(detail / links / layers)を表示するHTML。右パネルと一覧で共通
+function projectExtraHtml(p) {
+  const links = (p.links || []).map((l) => ({ label: l.label, url: safeUrl(l.url) })).filter((l) => l.url && l.label);
+  const layers = (p.layers || []).filter((id) => LAYERS[id]);
+  return `${p.detail ? `<details class="detail"><summary>詳しい説明</summary><p>${esc(p.detail).replace(/\n/g, "<br>")}</p></details>` : ""}
+    ${links.length ? `<p class="links">関連リンク：${links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`).join("／")}</p>` : ""}
+    ${layers.length ? `<p class="links">関連する図：${layers.map((id) => `<button type="button" class="lnk" data-layer="${id}">${esc(LAYERS[id].name)}</button>`).join(" ")}</p>` : ""}`;
+}
 function projectCardHtml(p, km) {
   const m = MEASURES.find((x) => x.id === p.measure);
   const dist = km == null ? "" : `・約${km < 1 ? Math.round(km * 10) / 10 : Math.round(km)}km`;
   return `<div class="near"><h4>${esc(p.title)}</h4>
     <div class="meta"><span class="st${p.status === "実施済み" ? " done" : ""}">${esc(p.status)}</span>${p.dummy ? '<span class="st dm">架空の例</span>' : ""}${esc(p.area)}${dist}${p.date ? `・${esc(p.date)}` : ""}</div>
-    <p>${esc(p.summary)}</p>
+    <p>${esc(p.summary)}</p>${projectExtraHtml(p)}
     ${m ? `<a href="#" data-zukan="${m.id}">${esc(m.title)}を見る</a>` : ""}</div>`;
 }
 function nearbyHtml() {
@@ -605,6 +618,7 @@ function renderSide() {
   side.innerHTML = placeHtml() + layerChooserHtml();
   side.querySelectorAll("input[name=layer]").forEach((r) => r.addEventListener("change", (e) => setOverlay(e.target.value || null)));
   const op = $("#opac"); if (op) op.addEventListener("input", (e) => setOverlayOpacity(Number(e.target.value)));
+  side.querySelectorAll("button[data-layer]").forEach((b) => b.addEventListener("click", () => setOverlay(b.dataset.layer).then(renderSide)));
   side.querySelectorAll("[data-zukan]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); showView("zukan"); scrollToMeasure(a.dataset.zukan); }));
 }
 
@@ -695,7 +709,7 @@ function renderProjects() {
     const m = MEASURES.find((x) => x.id === p.measure);
     return `<article class="card">${p.dummy ? '<span class="dummy">架空の例</span>' : ""}<span class="cat">${esc(p.status)}・${esc(p.area)}</span>
       <h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p>
-      <p class="muted">${p.date ? `時期：${esc(p.date)}　` : ""}${m ? `関連する対策：${esc(m.title)}` : ""}</p>
+      <p class="muted">${p.date ? `時期：${esc(p.date)}　` : ""}${m ? `関連する対策：${esc(m.title)}` : ""}</p>${projectExtraHtml(p)}
       <button type="button" data-project="${p.id}">地図で見る</button></article>`;
   }).join("") || '<p class="muted">登録された活動はまだありません。</p>';
   if (map.getSource("projects")) map.getSource("projects").setData(projectsGeoJson());
@@ -715,6 +729,8 @@ $("#toggle-projects").addEventListener("change", (e) => {
   if (map.getLayer("projects-circle")) map.setLayoutProperty("projects-circle", "visibility", e.target.checked ? "visible" : "none");
 });
 $("#project-cards").addEventListener("click", (e) => {
+  const lb = e.target.closest("button[data-layer]");
+  if (lb) { showView("map"); setOverlay(lb.dataset.layer).then(renderSide); return; }
   const b = e.target.closest("button[data-project]");
   if (!b) return;
   const p = PROJECTS.find((x) => x.id === b.dataset.project);

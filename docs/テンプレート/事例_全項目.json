@@ -1,0 +1,17 @@
+{
+  "id": "p102",
+  "title": "活動の名前",
+  "area": "印西市",
+  "lng": 140.146,
+  "lat": 35.832,
+  "measure": "rain-garden",
+  "status": "募集中",
+  "date": "春と秋に各半日",
+  "summary": "1〜2文で、何をする活動かを書く。",
+  "detail": "詳しい説明。改行できる。\n目的、参加の方法、必要なもの、注意点など。",
+  "links": [
+    { "label": "団体のページ", "url": "https://example.org/" },
+    { "label": "申込みフォーム", "url": "https://example.org/form" }
+  ],
+  "layers": ["infil", "twi"]
+}

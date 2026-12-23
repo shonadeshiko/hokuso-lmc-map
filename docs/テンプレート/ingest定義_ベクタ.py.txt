@@ -1,0 +1,10 @@
+# pipeline/process/ingest_inzai_data.py の VECTOR_DEFS の末尾に追記する
+    {
+        "id": "inzai_xxx",
+        "src": "元ファイル名.gpkg",         # data/raw/inzai/vector/ 内（.shp も可）
+        "name": "画面に出す名前",
+        "description": "説明（1〜2文）",
+        # --- 必要なときだけ ---
+        # "fix_mojibake": True,            # 日本語の属性が文字化けするとき
+        # "simplify_tolerance": 0.0003,    # 重いとき。単位は度（0.0003度＝約30m）
+    },

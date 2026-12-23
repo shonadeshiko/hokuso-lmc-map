@@ -1,0 +1,11 @@
+# pipeline/process/ingest_inzai_data.py の RASTER_DEFS の末尾に追記する
+    {
+        "id": "inzai_xxx",                 # 半角英数字・アンダースコア。他と重複しない
+        "src": "元ファイル名.tif",          # data/raw/inzai/raster/ 内。分割されている場合は ["A.tif", "B.tif"]（モザイク結合）
+        "name": "画面に出す名前",
+        "unit": "単位（例: ランク(1-5)、比率(0-1)）",
+        "description": "説明（1〜2文）",
+        "resampling": Resampling.nearest,  # ランク・区分値は nearest、連続値は bilinear
+        # 連続値を軽くしたいときだけ。10なら10倍してuint8にし、画面側で10で割り戻す（小数1桁を保てる）
+        # "uint8_scale": 10,
+    },

@@ -1,0 +1,52 @@
+name: 事例・活動の登録
+description: 掲載したい事例・活動の情報を整理して依頼する
+title: "[事例] "
+labels: ["事例"]
+body:
+  - type: input
+    id: title
+    attributes: { label: 活動の名前 }
+    validations: { required: true }
+  - type: input
+    id: area
+    attributes: { label: 地区名, description: "例: 白井市、印西市木刈" }
+    validations: { required: true }
+  - type: input
+    id: location
+    attributes:
+      label: 位置（緯度, 経度）
+      description: 代表点でよい。地図で場所を選ぶと右パネルに緯度経度が出る。
+      placeholder: "35.793, 140.062"
+    validations: { required: true }
+  - type: dropdown
+    id: measure
+    attributes:
+      label: 関連する対策
+      options: [雨庭, 雨水の一時貯留, 田んぼの水管理, 谷津の湧水を守る, 樹林・竹林の手入れ, 浸透ます・透水性舗装]
+    validations: { required: true }
+  - type: dropdown
+    id: status
+    attributes: { label: 状態, options: [募集中, 準備中, 実施済み] }
+    validations: { required: true }
+  - type: input
+    id: date
+    attributes: { label: 時期, placeholder: "月1回・半年間" }
+  - type: textarea
+    id: summary
+    attributes: { label: 概要（1〜2文） }
+    validations: { required: true }
+  - type: textarea
+    id: detail
+    attributes: { label: 詳しい説明（任意）, description: 目的、参加の方法、必要なもの、注意点など }
+  - type: textarea
+    id: links
+    attributes: { label: 関連リンク（任意）, description: "1行に「名前 URL」の形で" }
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: 確認
+      options:
+        - label: 団体等から、掲載の同意を得ている
+          required: true
+        - label: 位置は代表点にとどめている（正確な場所を公開してよい場合を除く）
+          required: true

@@ -1,0 +1,31 @@
+name: 地図データの追加依頼
+description: 地図に載せたいデータ（ラスタ・メッシュ・ポリゴン）を依頼する
+title: "[データ] "
+labels: ["データ"]
+body:
+  - type: input
+    id: name
+    attributes: { label: 画面に出したい名前 }
+    validations: { required: true }
+  - type: dropdown
+    id: purpose
+    attributes:
+      label: どの目的の下に置くか
+      options: [雨水浸透・地下水涵養, 水害軽減, 生物多様性, 水質浄化, 脱炭素, 流域・地形・土地利用, 土地の変化と地形評価]
+    validations: { required: true }
+  - type: input
+    id: file
+    attributes: { label: 元データのファイル名と保管場所（共有ドライブ等）, description: 公開されるので、内部のパスは書かず「運営メモ参照」等でよい }
+    validations: { required: true }
+  - type: dropdown
+    id: kind
+    attributes: { label: 種類, options: [ラスタ（tif）, ベクタ（gpkg・shp）, 不明] }
+    validations: { required: true }
+  - type: textarea
+    id: source
+    attributes: { label: 出典・提供元・利用条件, description: 不明なら「不明」と書く（公開前に確認します） }
+    validations: { required: true }
+  - type: textarea
+    id: meaning
+    attributes: { label: 何を示すデータか／示さないこと, description: 凡例の説明と注意書きに使う }
+    validations: { required: true }

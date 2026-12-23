@@ -1,0 +1,28 @@
+// web/index.html の LAYERS に追記する（キーは半角英数字。事例の layers で使うIDになる）
+
+// ① ラスタ（連続値・ランク）
+  xxx: {
+    name: "画面に出す名前", kind: "raster", rid: "inzai_xxx",       // rid は ingest定義の id
+    stops: [[1, "#eaf3f8"], [3, "#6baed6"], [5, "#08306b"]],         // [値, 色] を小さい順に
+    low: "低い側の説明", high: "高い側の説明（1〜5）",
+    legendNote: "何を示す図か。何を示すものではないか（注意書き）。",
+  },
+
+// ② ラスタ（区分値：色を値ごとに指定）
+  xxx: {
+    name: "画面に出す名前", kind: "raster", rid: "inzai_xxx",
+    cats: [[-1, "#2e9e5b", "区分Aの説明"], [0, "#d4d4d4", "区分Bの説明"], [1, "#a0522d", "区分Cの説明"]],
+    legendNote: "注意書き",
+  },
+
+// ③ メッシュ（100mメッシュの列を色分け）
+  xxx: {
+    name: "画面に出す名前", kind: "mesh", prop: "列名",             // prop はメッシュの列名（0〜1の値）
+    stops: [[0, "#f7fcf5"], [0.5, "#74c476"], [1, "#00441b"]],
+    low: "少ない", high: "多い（0〜100％）",
+    legendNote: "注意書き",
+  },
+
+// そのあと PURPOSES の該当グループの layers に "xxx" を追加する。
+// 「掲載準備」にしていた項目があれば pending から削除する。
+// 事例の layers で使えるように、pipeline/validate_projects.py の LAYERS にも "xxx" を足す。
