@@ -1,0 +1,25 @@
+name: Validate projects
+
+on:
+  push:
+    paths:
+      - "data/processed/projects.json"
+      - "pipeline/validate_projects.py"
+  pull_request:
+    paths:
+      - "data/processed/projects.json"
+      - "pipeline/validate_projects.py"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate projects.json
+        run: python pipeline/validate_projects.py
