@@ -49,6 +49,65 @@
       "description": "地形条件から見たグリーンインフラ(GI)適性の統合スコア(連続値)。",
       "path": "rasters/inzai_gi_terrain_score.tif",
       "scale": 10
+    },
+    {
+      "id": "inzai_jaxa_landcover_2020",
+      "name": "JAXA 土地被覆 2020（白井・印西）",
+      "unit": "分類コード(1-15)",
+      "description": "JAXA高解像度土地利用土地被覆図の分類コード。1水域 2市街地 3水田 4畑 5草地 6-9森林 10裸地等 11竹林 他。",
+      "path": "rasters/inzai_jaxa_landcover_2020.tif",
+      "scale": 1
+    },
+    {
+      "id": "inzai_jaxa_landcover_2024",
+      "name": "JAXA 土地被覆 2024（白井・印西）",
+      "unit": "分類コード(1-15)",
+      "description": "JAXA高解像度土地利用土地被覆図の分類コード。洪水の流出抑制量(近似)の計算にも使う。",
+      "path": "rasters/inzai_jaxa_landcover_2024.tif",
+      "scale": 1
+    },
+    {
+      "id": "inzai_dev_pressure_v1_2020_2024",
+      "name": "開発圧 2020-2024 v1（白井・印西）",
+      "unit": "区分(-1,0,+1)",
+      "description": "開発圧の変化区分(v1データ)。v2との比較用。+1:都市化 0:変化なし -1:緑地化等。",
+      "path": "rasters/inzai_dev_pressure_v1_2020_2024.tif"
+    },
+    {
+      "id": "inzai_flood_regulation",
+      "name": "洪水の流出抑制量（近似・白井印西）",
+      "unit": "mm(想定降雨に対する、全面舗装との流出量の差)",
+      "description": "JAXA土地被覆2024とCN法による近似。降雨100mm・土壌一律・CN仮置き。推定値。",
+      "path": "rasters/inzai_flood_regulation.tif",
+      "scale": 2,
+      "assumptions": {
+        "rainfall_mm": 100.0,
+        "baseline_cn": 98,
+        "cn_table": {
+          "1": 100,
+          "2": 92,
+          "3": 80,
+          "4": 78,
+          "5": 69,
+          "6": 60,
+          "7": 60,
+          "8": 60,
+          "9": 60,
+          "10": 86,
+          "11": 62,
+          "12": 80,
+          "13": 80,
+          "14": 80,
+          "15": 80
+        }
+      }
+    },
+    {
+      "id": "inzai_landcover_change_2020_2024",
+      "name": "草地・森林の維持と変化 2020→2024（白井・印西）",
+      "unit": "区分(1-4)",
+      "description": "JAXA土地被覆2020と2024の比較。2=草地・森林のまま 3=減った 4=増えた 1=それ以外。",
+      "path": "rasters/inzai_landcover_change_2020_2024.tif"
     }
   ]
 }

@@ -338,7 +338,11 @@ def postprocess_esv250(gdf):
         gdf["farmland_frac"] = (gdf["lc_crop"].fillna(0) + gdf["lc_paddy"].fillna(0)).clip(0, 1)
     for col in ESV250_PERCENTILE:
         if col in gdf.columns:
-            gdf[f"{col}_p"] = gdf[col].rank(pct=True, method="average").round(3)
+            # 0のセルは0、正の値は「正の値どうしの中での百分位」にする
+            # （洪水被害額のように0が多い列でも、0のセルが中間色にならないように）
+            pos = gdf[col] > 0
+            pct = gdf[col].where(pos).rank(pct=True, method="average")
+            gdf[f"{col}_p"] = pct.where(pos, 0.0).round(3)
     num = gdf.select_dtypes(include=["float64", "float32"]).columns
     gdf[num] = gdf[num].round(4)
     return gdf

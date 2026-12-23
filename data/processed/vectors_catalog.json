@@ -20,6 +20,13 @@
       "description": "地形・地質等から期待される雨水浸透機能の適地区分('result'列: 01最適地/02適地/03不適地/05判定不能/06判定対象外/07除外区域)。",
       "path": "vectors/inzai_infiltration_potential.geojson",
       "feature_count": 2031
+    },
+    {
+      "id": "inzai_esv250",
+      "name": "生態系サービス 250mメッシュ（白井・印西）",
+      "description": "標準地域メッシュ250m。炭素蓄積・窒素流出・雨水保持・洪水被害額・土地被覆割合など。技術検証版(第三者レビュー未実施)。順位列は千葉県内の相対値。",
+      "path": "vectors/inzai_esv250.geojson",
+      "feature_count": 3712
     }
   ]
 }
