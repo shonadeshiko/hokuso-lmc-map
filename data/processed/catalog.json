@@ -74,6 +74,13 @@
       "path": "rasters/inzai_dev_pressure_v1_2020_2024.tif"
     },
     {
+      "id": "inzai_landcover_change_2020_2024",
+      "name": "草地・森林の維持と変化 2020→2024（白井・印西）",
+      "unit": "区分(1-4)",
+      "description": "JAXA土地被覆2020と2024の比較。2=草地・森林のまま 3=減った 4=増えた 1=それ以外。",
+      "path": "rasters/inzai_landcover_change_2020_2024.tif"
+    },
+    {
       "id": "inzai_flood_regulation",
       "name": "洪水の流出抑制量（近似・白井印西）",
       "unit": "mm(想定降雨に対する、全面舗装との流出量の差)",
@@ -95,19 +102,12 @@
           "9": 60,
           "10": 86,
           "11": 62,
-          "12": 80,
-          "13": 80,
-          "14": 80,
-          "15": 80
+          "12": 88,
+          "13": 75,
+          "14": 95,
+          "15": 90
         }
       }
-    },
-    {
-      "id": "inzai_landcover_change_2020_2024",
-      "name": "草地・森林の維持と変化 2020→2024（白井・印西）",
-      "unit": "区分(1-4)",
-      "description": "JAXA土地被覆2020と2024の比較。2=草地・森林のまま 3=減った 4=増えた 1=それ以外。",
-      "path": "rasters/inzai_landcover_change_2020_2024.tif"
     }
   ]
 }
