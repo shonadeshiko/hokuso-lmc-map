@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>北総の水と緑｜印西・白井のグリーンインフラマップ（試作）</title>
+<meta name="description" content="自宅や事業所の周辺の自然の特性を地図で調べ、雨水浸透や水害軽減などの対策を探せます。掲載する活動は架空の例です。" />
+<meta name="robots" content="noindex,nofollow" />
+<link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
+<style>
+:root{--navy:#102f45;--teal:#006b64;--mint:#b2ebd9;--muted:#4b6474;--line:#c6d4da;--bg:#f1f5f6;--warn:#8a4b00}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;color:var(--navy);background:var(--bg);font:15px/1.6 "Noto Sans JP","Yu Gothic",Meiryo,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--teal)}
+:focus-visible{outline:3px solid #ea9b31;outline-offset:1px}
+h1,h2,h3,p{margin:0}
+.muted{color:var(--muted);font-size:13px}
+
+/* ヘッダー */
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--navy);color:#fff;padding:0 24px;min-height:60px;flex-shrink:0}
+.brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.brand em{font:800 20px Arial,sans-serif;font-style:normal;color:var(--mint)}
+.brand strong{font-size:19px}
+.brand span{font-size:13px;color:#cfe0e4}
+.brand .tag{border:1px solid #57dabb;color:#ffe5b7;border-radius:3px;padding:0 6px;font-size:12px}
+nav{display:flex;align-self:stretch;gap:22px}
+nav button{background:none;border:0;border-bottom:4px solid transparent;color:#e2edee;font-weight:600;padding:4px 0 0}
+nav button:hover{color:var(--mint)}
+nav button.active{border-color:#57dabb;color:#fff}
+
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.view{display:none;flex:1;min-height:0}
+.view.active{display:flex;flex-direction:column}
+
+/* 地図ビュー */
+.filters{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line);padding:10px 24px;flex-shrink:0}
+.filters h1{font-size:20px;margin-right:auto}
+.filters select,.filters button,dialog input{padding:6px 10px;border:1px solid #afc1c9;border-radius:4px;background:#fff}
+.filters button:hover{border-color:var(--teal);color:var(--teal)}
+.atlas{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,34%,520px)}
+#map{min-height:420px;background:#e6f0f0}
+.side{background:#fff;border-left:1px solid var(--line);padding:18px 22px;overflow-y:auto}
+.side h2{font-size:18px;margin-bottom:6px}
+.side h3{font-size:15px;margin:14px 0 4px}
+.placebox{background:#eef6f5;border:1px solid #cfe3df;border-radius:6px;padding:12px 14px;margin-bottom:14px}
+.placebox.empty{background:#fafafa;border-style:dashed}
+dl.facts{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:8px 0 0}
+dl.facts dt{color:var(--muted);font-size:13px}
+dl.facts dd{margin:0;font-weight:600}
+.bar5{display:inline-flex;gap:2px;vertical-align:middle;margin-right:6px}
+.bar5 i{width:10px;height:10px;background:#d6e0e4;border-radius:2px}
+.bar5 i.on{background:var(--teal)}
+.hint{border-left:4px solid var(--teal);background:#f6fbfa;padding:8px 12px;margin-top:8px;border-radius:0 4px 4px 0}
+.hint b{display:block}
+.hint small{display:block;color:var(--muted)}
+.hint a{font-weight:600}
+.purpose{border-top:1px solid var(--line);padding:10px 0}
+.purpose h3{margin:0 0 2px}
+.purpose .sub{color:var(--muted);font-size:13px;margin-bottom:4px}
+.layerrow{display:flex;gap:8px;align-items:flex-start;padding:5px 0}
+.layerrow input{margin-top:5px;accent-color:var(--teal)}
+.layerrow label{flex:1;cursor:pointer}
+.layerrow.off label{color:#7b8f99;cursor:default}
+.badge{display:inline-block;font-size:11px;border-radius:10px;padding:0 8px;background:#e8eef1;color:var(--muted);margin-left:6px}
+.legend{margin:10px 0;padding:10px 12px;background:#fafcfc;border:1px solid var(--line);border-radius:6px}
+.legend .bar{height:10px;border-radius:2px;margin:6px 0 2px}
+.legend .labels{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.legend .sw{display:flex;align-items:center;gap:6px;font-size:13px}
+.legend .sw i{width:12px;height:12px;border-radius:2px;display:inline-block}
+.legend .caution{font-size:12px;color:var(--warn);margin-top:6px}
+.opac{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:6px}
+.sourcenote{font-size:12px;color:var(--muted);margin-top:14px}
+
+/* その他ビュー */
+.page{overflow-y:auto;padding:28px 24px 60px}
+.page>div{max-width:1100px;margin:0 auto}
+.page h1{font-size:26px;margin-bottom:6px}
+.page .lead{color:var(--muted);margin-bottom:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px 18px}
+.card h3{font-size:17px;margin-bottom:4px}
+.card .cat{font-size:12px;color:var(--teal);font-weight:700}
+.card .dummy{display:inline-block;background:#fff1d6;color:var(--warn);font-size:12px;font-weight:700;border-radius:3px;padding:0 6px;margin-right:6px}
+.card p{margin:6px 0}
+.card button{margin-top:8px;border:1px solid var(--teal);color:var(--teal);background:#fff;border-radius:4px;padding:5px 12px;font-weight:600}
+.card button:hover{background:var(--teal);color:#fff}
+.howto ol,.howto ul{padding-left:1.3em}
+.howto li{margin:6px 0}
+
+dialog{border:1px solid var(--line);border-radius:8px;padding:18px 22px;max-width:420px}
+dialog::backdrop{background:rgba(16,47,69,.35)}
+dialog label{display:block;margin:10px 0}
+dialog .row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+dialog button{padding:6px 14px;border-radius:4px;border:1px solid var(--teal);background:#fff;color:var(--teal);font-weight:600}
+dialog button.primary{background:var(--teal);color:#fff}
+
+@media (max-width:900px){
+  header{flex-wrap:wrap;padding:8px 14px}
+  nav{gap:14px;flex-wrap:wrap}
+  .atlas{grid-template-columns:1fr;grid-template-rows:minmax(360px,55vh) auto}
+  .side{border-left:0;border-top:1px solid var(--line)}
+  .filters{padding:8px 14px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><em>LMC</em><strong>北総の水と緑</strong><span>印西・白井</span><span class="tag">試作版</span></div>
+  <nav id="tabs">
+    <button data-view="map" class="active">地図で調べる</button>
+    <button data-view="zukan">対策図鑑</button>
+    <button data-view="projects">プロジェクトマップ</button>
+    <button data-view="howto">使い方</button>
+  </nav>
+</header>
+
+<main>
+  <section id="view-map" class="view active">
+    <div class="filters">
+      <h1>地図で調べる</h1>
+      <label>背景 <select id="basemap">
+        <option value="pale">淡色地図</option>
+        <option value="std">標準地図</option>
+        <option value="photo">航空写真</option>
+      </select></label>
+      <button type="button" id="open-coord">座標入力</button>
+      <button type="button" id="clear-place">場所の選択を解除</button>
+    </div>
+    <div class="atlas">
+      <div id="map" aria-label="地図"></div>
+      <aside class="side" id="side"></aside>
+    </div>
+  </section>
+
+  <section id="view-zukan" class="view page"><div>
+    <h1>対策図鑑</h1>
+    <p class="lead">敷地や地域でできる取り組みの例です。地図で見られる情報と見比べて、現地で確かめる点を探します。</p>
+    <div class="cards" id="zukan-cards"></div>
+  </div></section>
+
+  <section id="view-projects" class="view page"><div>
+    <h1>プロジェクトマップ</h1>
+    <p class="lead"><span class="card"><span class="dummy" style="margin:0">架空の例</span></span> 以下の活動は画面の見せ方を試すための架空の例です。実在の団体・場所・募集ではありません。</p>
+    <div class="cards" id="project-cards"></div>
+  </div></section>
+
+  <section id="view-howto" class="view page howto"><div>
+    <h1>使い方</h1>
+    <p class="lead">地図の見方と、データについての注意です。</p>
+    <h3>調べ方</h3>
+    <ol>
+      <li>「地図で調べる」で、自宅や事業所のある場所を地図上でクリックします（座標入力も使えます）。</li>
+      <li>右側に、その場所の自然の特性と、検討できる対策のヒントが出ます。</li>
+      <li>右側の「目的から地図を重ねる」で、気になる項目を選ぶと地図に色が重なります。</li>
+      <li>気になる対策は「対策図鑑」で詳しく見られます。</li>
+    </ol>
+    <h3>ご利用にあたって</h3>
+    <ul>
+      <li>表示は推定や相対的な区分を含む参考情報です。個別の土地の価値や、工事の可否、浸水の有無を判定するものではありません。</li>
+      <li>実際の対策では、現地の土や地下水位、建物との距離、あふれた水の行き先を確認してください。</li>
+      <li>位置の情報は保存・送信しません。</li>
+      <li>プロジェクトマップの活動は、すべて架空の例です。</li>
+    </ul>
+    <h3>データについて</h3>
+    <ul>
+      <li>背景地図：地理院タイル（国土地理院）。</li>
+      <li>主題図：白井市・印西市周辺のラスタ・メッシュ・ポリゴンデータを加工して表示しています。</li>
+      <li>各データの正式な出典・利用条件の表記は、元データの確認後に追記します。</li>
+      <li>「掲載準備」「整備中」の項目は、データを取り込み次第、表示できるようにします。</li>
+    </ul>
+  </div></section>
+</main>
+
+<dialog id="coord-dialog">
+  <form method="dialog" id="coord-form">
+    <h3>座標から場所を選ぶ</h3>
+    <p class="muted">印西市または白井市内の緯度・経度（世界測地系）を入力してください。位置は保存・送信しません。</p>
+    <label>北緯 <input id="coord-lat" type="number" step="any" value="35.80" required /></label>
+    <label>東経 <input id="coord-lng" type="number" step="any" value="140.06" required /></label>
+    <div class="row">
+      <button type="button" id="coord-cancel">閉じる</button>
+      <button type="submit" class="primary">ここを選ぶ</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+
+/* ========== データ定義 ========== */
+
+// 主題レイヤー。kind: raster(COG) / vector(GeoJSON)
+const LAYERS = {
+  infil: {
+    name: "雨庭の向き・不向き", kind: "vector", path: "data/vectors/inzai_infiltration_potential.geojson",
+    cats: [["向く", "#1a9850"], ["向きにくい", "#e08a1e"], ["要確認", "#b5b5b5"]],
+    legendNote: "地形・地質に基づく雨水浸透の適地区分を3つに整理しました。現地の土や地下水位、建物との距離、あふれた水の行き先は別途確認します。",
+  },
+  twi: {
+    name: "水の集まりやすさ", kind: "raster", rid: "inzai_twi_rank",
+    stops: [[1, "#eaf3f8"], [3, "#6baed6"], [5, "#08306b"]], low: "集まりにくい", high: "集まりやすい（1〜5）",
+    legendNote: "地形的湿潤度指数（TWI）のランクです。冠水実績や浸水深を示すものではありません。",
+  },
+  hand: {
+    name: "水路との高低差", kind: "raster", rid: "inzai_hand_rank",
+    stops: [[1, "#f7f4ec"], [3, "#9ecae1"], [5, "#08519c"]], low: "高低差が大きい", high: "小さい（1〜5）",
+    legendNote: "最寄りの水路との標高差（HAND）の区分です。浸水するかどうかは降雨や排水の状況にも左右されます。",
+  },
+  landscape: {
+    name: "自然的景観の多様度", kind: "raster", rid: "inzai_landscape_diversity",
+    stops: [[0, "#f7fcf5"], [0.5, "#74c476"], [1, "#00441b"]], low: "多様度が低い", high: "高い（0〜1）",
+    legendNote: "自然的な景観の多様さを表します。生きものの種類数や希少種の有無とは異なります。",
+  },
+  paddy: {
+    name: "水田の割合", kind: "raster", rid: "inzai_paddy_ratio",
+    stops: [[0, "#fffbe6"], [0.5, "#f2c744"], [1, "#8a6100"]], low: "水田が少ない", high: "多い（0〜100％）",
+    legendNote: "水田の分布を示します。実際にためられる水の量は畦の高さや田の管理で変わります。",
+  },
+  forest: {
+    name: "森林の割合", kind: "mesh", prop: "forest_frac",
+    stops: [[0, "#f7fcf5"], [0.5, "#74c476"], [1, "#00441b"]], low: "森林が少ない", high: "多い（0〜100％）",
+    legendNote: "約100mごとに見た森林の割合です。森の手入れの状況、炭素の蓄積量や年間吸収量は別に調べます。",
+  },
+  urban: {
+    name: "市街地の割合", kind: "mesh", prop: "urban_frac",
+    stops: [[0, "#f7f7f7"], [0.5, "#969696"], [1, "#252525"]], low: "市街地が少ない", high: "多い（0〜100％）",
+    legendNote: "約100mごとに見た市街地の割合です。不浸透面の面積や各敷地の状態は現地で確認します。",
+  },
+  gi: {
+    name: "GI地形スコア", kind: "raster", rid: "inzai_gi_terrain_score",
+    stops: [[1, "#fff5eb"], [3, "#fd8d3c"], [5, "#7f2704"]], low: "地形の指標が低い", high: "高い（1〜5）",
+    legendNote: "地形条件をまとめた参考指標です。個別の土地の価値や施工の可否を判定するものではありません。",
+  },
+  dev2024: {
+    name: "土地利用の変化 2020–2024", kind: "raster", rid: "inzai_dev_pressure_2020_2024",
+    cats: [[-1, "#2e9e5b", "緑地化等"], [0, "#d4d4d4", "変化なし"], [1, "#a0522d", "都市化"]],
+    legendNote: "2時点の開発圧の変化区分です。個別の開発計画や将来の土地利用は示しません。",
+  },
+  dev2022: {
+    name: "土地利用の変化 2011–2022", kind: "raster", rid: "inzai_dev_pressure_2011_2022",
+    cats: [[-1, "#2e9e5b", "緑地化等"], [0, "#d4d4d4", "変化なし"], [1, "#a0522d", "都市化"]],
+    legendNote: "2時点の変化です。異なる期間の図は比較の目安で、現在の工事の状況は分かりません。",
+  },
+};
+
+// 目的ごとのグループ。pending は未取り込みのデータ（状態ラベルのみ表示）
+const PURPOSES = [
+  { title: "雨水浸透・地下水涵養", sub: "雨を土にしみ込ませる", layers: ["infil"],
+    pending: [["地下水面までの深さ", "掲載準備"], ["雨水浸透機能（推定）", "掲載準備"], ["地下水流線図", "整備中"]] },
+  { title: "水害軽減", sub: "雨をため、流れを遅らせる", layers: ["twi", "hand"],
+    pending: [["洪水調整量", "整備中"]] },
+  { title: "生物多様性", sub: "生きもののすみかを守る", layers: ["landscape"],
+    pending: [["湧水にすむ魚の生息適地", "掲載準備"], ["草原・樹林の継続年数", "掲載準備"]] },
+  { title: "水質浄化", sub: "農地の分布から水質との関係を考える", layers: ["paddy"],
+    pending: [["集水域の農地率", "掲載準備"], ["窒素の流出抑制量", "掲載準備"]] },
+  { title: "脱炭素", sub: "森の分布と炭素の蓄積を考える", layers: ["forest"],
+    pending: [["炭素蓄積量", "掲載準備"]] },
+  { title: "流域・地形・土地利用", sub: "水の行き先や地形を知る", layers: ["urban", "gi"],
+    pending: [["支流ごとの流域", "掲載準備"], ["土地の高さ（標高）", "掲載準備"]] },
+  { title: "土地の変化と地形評価", sub: "過去の変化を読み取る", layers: ["dev2024", "dev2022"], pending: [] },
+];
+
+const MEASURES = [
+  { id: "rain-garden", title: "雨庭", cat: "雨水浸透・地下水涵養", layers: ["infil"],
+    text: "屋根や舗装面から流れる雨をいったん受け止め、植栽した窪みから地面にしみ込ませる仕組みです。",
+    look: "雨庭の向き・不向きを見て、向く場所で候補を探します。",
+    check: "現地の土の締まり、地下水位、建物からの距離、あふれた水の行き先を確認します。" },
+  { id: "storage", title: "雨水の一時貯留", cat: "水害軽減", layers: ["twi", "hand"],
+    text: "雨水タンクや貯留槽で、降った雨を一時的にためて流出を遅らせます。浸透に向きにくい場所でも検討できます。",
+    look: "水の集まりやすさ、水路との高低差を見て、雨が集まりやすい場所を探します。",
+    check: "排水先、敷地の高低差、タンクの容量と維持管理を確認します。" },
+  { id: "paddy", title: "田んぼの水管理", cat: "水害軽減・生物多様性", layers: ["paddy", "hand"],
+    text: "田に雨水を一時的にためる管理や、水辺の生きものに配慮した水の使い方を、農家と相談して検討します。",
+    look: "水田の割合と、水路との高低差を重ねて見ます。",
+    check: "畦の高さ、排水口の構造、農作業の時期、管理者の同意を確認します。" },
+  { id: "yatsu", title: "谷津の湧水を守る", cat: "生物多様性", layers: ["landscape", "twi"],
+    text: "谷あいの湿地や湧水の流れを残し、草刈りの範囲や時期を決めて水辺の環境を保ちます。",
+    look: "水の集まりやすさと、自然的景観の多様度を見比べます。",
+    check: "湧水の位置や水位は現地で確認します。立入りには管理者の案内が必要です。" },
+  { id: "forest", title: "樹林・竹林の手入れ", cat: "脱炭素・地下水涵養", layers: ["forest", "infil"],
+    text: "下草や土の状態を見ながら、間伐や竹の抑制などで林の環境を整えます。",
+    look: "森林の割合と、雨庭の向き・不向きを見比べます。",
+    check: "所有者・管理者、作業の安全、伐採した材の使い道を確認します。" },
+  { id: "permeable", title: "浸透ます・透水性舗装", cat: "雨水浸透・地下水涵養", layers: ["infil", "urban"],
+    text: "駐車場や通路などで、雨を地面に戻しやすくする設備です。市街地の割合が高い場所で効果を考えます。",
+    look: "市街地の割合と、雨庭の向き・不向きを重ねて見ます。",
+    check: "地盤の状態、地下水位、隣地との距離を確認します。" },
+];
+
+// 画面確認用の架空プロジェクト（実在しない）。位置は両市のおおよその中心付近
+const PROJECTS = [
+  { id: "p1", title: "谷津の水位と雨量を記録する", area: "白井市（架空）", lng: 140.062, lat: 35.793, measure: "yatsu",
+    text: "雨のあと谷津に水がどれくらい残るかを調べる、架空の活動例です。水位計の記録整理に参加する想定です。" },
+  { id: "p2", title: "雨庭の入口を清掃し草花を補う", area: "印西市（架空）", lng: 140.146, lat: 35.832, measure: "rain-garden",
+    text: "雨水が流れ込む道を確保し、雨のあとの変化を見る、架空の活動例です。春と秋に各半日を想定しています。" },
+  { id: "p3", title: "里山の草地を手入れする", area: "印西市（架空）", lng: 140.19, lat: 35.80, measure: "forest",
+    text: "農地と林の境で草刈りを行う、架空の活動例です。人数と作業範囲は未定という設定です。" },
+  { id: "p4", title: "田んぼの水の残り方を観察する", area: "白井市（架空）", lng: 140.10, lat: 35.77, measure: "paddy",
+    text: "田の水管理と、水辺の生きものを記録する、架空の活動例です。" },
+];
+
+/* ========== ユーティリティ ========== */
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function stopColor(stops, v) {
+  if (v <= stops[0][0]) return hexToRgb(stops[0][1]);
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [v0, c0] = stops[i], [v1, c1] = stops[i + 1];
+    if (v <= v1) {
+      const f = (v - v0) / (v1 - v0), a = hexToRgb(c0), b = hexToRgb(c1);
+      return a.map((x, k) => Math.round(x + (b[k] - x) * f));
+    }
+  }
+  return hexToRgb(stops[stops.length - 1][1]);
+}
+const gradientCss = (stops) => `linear-gradient(to right, ${stops.map((s) => s[1]).join(",")})`;
+
+/* ========== データ読込（キャッシュ） ========== */
+
+const jsonCache = new Map();
+function loadJson(path) {
+  if (!jsonCache.has(path)) {
+    jsonCache.set(path, fetch(path).then((r) => { if (!r.ok) throw new Error(`${path}: ${r.status}`); return r.json(); }));
+  }
+  return jsonCache.get(path);
+}
+
+let rasterCatalog = [];
+const catalogReady = loadJson("data/catalog.json").then((j) => { rasterCatalog = j.rasters || []; }).catch(() => {});
+const imageCache = new Map();
+async function loadImage(rid) {
+  if (!imageCache.has(rid)) {
+    imageCache.set(rid, (async () => {
+      await catalogReady;
+      const meta = rasterCatalog.find((r) => r.id === rid);
+      if (!meta) throw new Error(`catalog entry not found: ${rid}`);
+      // GitHub PagesはHTTP Rangeに対応しないため、全体を取得して読み込む
+      const buf = await fetch(`data/${meta.path}`).then((r) => { if (!r.ok) throw new Error(`${meta.path}: ${r.status}`); return r.arrayBuffer(); });
+      const image = await (await GeoTIFF.fromArrayBuffer(buf)).getImage();
+      return { image, scale: meta.scale || 1 };
+    })());
+  }
+  return imageCache.get(rid);
+}
+
+// 指定地点のラスタ値（範囲外・nodataはnull）
+async function sampleRaster(rid, lng, lat) {
+  const { image, scale } = await loadImage(rid);
+  const [x0, y0, x1, y1] = image.getBoundingBox();
+  const w = image.getWidth(), h = image.getHeight();
+  const px = Math.floor(((lng - x0) / (x1 - x0)) * w), py = Math.floor(((y1 - lat) / (y1 - y0)) * h);
+  if (px < 0 || py < 0 || px >= w || py >= h) return null;
+  const [band] = await image.readRasters({ window: [px, py, px + 1, py + 1] });
+  const v = band[0], nd = image.getGDALNoData();
+  if (v === undefined || Number.isNaN(v) || (nd !== null && v === nd)) return null;
+  return v / scale;
+}
+
+// ポリゴンFeatureCollectionから地点を含む1件を探す（bboxで絞り込み）
+const bboxCache = new WeakMap();
+function featureAt(fc, lng, lat) {
+  let boxes = bboxCache.get(fc);
+  if (!boxes) { boxes = fc.features.map((f) => turf.bbox(f)); bboxCache.set(fc, boxes); }
+  const pt = [lng, lat];
+  for (let i = 0; i < fc.features.length; i++) {
+    const b = boxes[i];
+    if (lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) continue;
+    if (turf.booleanPointInPolygon(pt, fc.features[i])) return fc.features[i];
+  }
+  return null;
+}
+
+/* ========== 地図 ========== */
+
+const GSI = "https://cyberjapandata.gsi.go.jp/xyz";
+const map = new maplibregl.Map({
+  container: "map",
+  center: [140.12, 35.81], zoom: 11,
+  style: {
+    version: 8,
+    sources: {
+      pale: { type: "raster", tiles: [`${GSI}/pale/{z}/{x}/{y}.png`], tileSize: 256, maxzoom: 18, attribution: "地理院タイル" },
+      std: { type: "raster", tiles: [`${GSI}/std/{z}/{x}/{y}.png`], tileSize: 256, maxzoom: 18, attribution: "地理院タイル" },
+      photo: { type: "raster", tiles: [`${GSI}/seamlessphoto/{z}/{x}/{y}.jpg`], tileSize: 256, maxzoom: 18, attribution: "地理院タイル（写真）" },
+    },
+    layers: [
+      { id: "bm-pale", type: "raster", source: "pale" },
+      { id: "bm-std", type: "raster", source: "std", layout: { visibility: "none" } },
+      { id: "bm-photo", type: "raster", source: "photo", layout: { visibility: "none" } },
+    ],
+  },
+});
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+map.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-left");
+map.on("error", (e) => console.error("MapLibre error:", e && e.error ? e.error : e));
+
+$("#basemap").addEventListener("change", (e) => {
+  ["pale", "std", "photo"].forEach((k) => map.setLayoutProperty(`bm-${k}`, "visibility", k === e.target.value ? "visible" : "none"));
+});
+
+let boundary = null;
+const mapReady = new Promise((res) => map.on("load", res));
+mapReady.then(async () => {
+  try {
+    boundary = (await loadJson("data/vectors/inzai_boundary.geojson")).features[0];
+    map.addSource("boundary", { type: "geojson", data: boundary });
+    map.addLayer({ id: "boundary-line", type: "line", source: "boundary", paint: { "line-color": "#102f45", "line-width": 2, "line-dasharray": [3, 2] } });
+    const b = turf.bbox(boundary);
+    map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 30, duration: 0 });
+    if (activeLayer) setOverlay(activeLayer); // 境界の読込前に選ばれていた場合の保険
+  } catch (err) { console.warn("行政界の読み込みに失敗しました", err); }
+});
+
+/* ---- 主題レイヤーの重ね合わせ ---- */
+
+let activeLayer = null;
+let overlayOpacity = 0.7;
+let overlaySeq = 0;
+
+function clearOverlay() {
+  ["ov-fill", "ov-image"].forEach((id) => { if (map.getLayer(id)) map.removeLayer(id); });
+  ["ov-src"].forEach((id) => { if (map.getSource(id)) map.removeSource(id); });
+}
+
+async function rasterCanvas(def) {
+  const { image, scale } = await loadImage(def.rid);
+  const w = image.getWidth(), h = image.getHeight(), nd = image.getGDALNoData();
+  const [band] = await image.readRasters();
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  const catColor = def.cats ? new Map(def.cats.map((c) => [c[0], hexToRgb(c[1])])) : null;
+  for (let i = 0; i < band.length; i++) {
+    const v = band[i];
+    if (Number.isNaN(v) || (nd !== null && v === nd)) continue;
+    const rv = v / scale;
+    const rgb = catColor ? catColor.get(Math.round(rv)) : stopColor(def.stops, rv);
+    if (!rgb) continue;
+    const o = i * 4;
+    img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  return { canvas, bbox: image.getBoundingBox() };
+}
+
+async function setOverlay(id) {
+  const seq = ++overlaySeq;
+  await mapReady;
+  clearOverlay();
+  activeLayer = id;
+  renderLegend();
+  if (!id) return;
+  const def = LAYERS[id];
+  const before = map.getLayer("boundary-line") ? "boundary-line" : undefined;
+  setLegendStatus("読み込み中…");
+  try {
+    if (def.kind === "raster") {
+      const { canvas, bbox } = await rasterCanvas(def);
+      if (seq !== overlaySeq) return;
+      map.addSource("ov-src", { type: "image", url: canvas.toDataURL(),
+        coordinates: [[bbox[0], bbox[3]], [bbox[2], bbox[3]], [bbox[2], bbox[1]], [bbox[0], bbox[1]]] });
+      map.addLayer({ id: "ov-image", type: "raster", source: "ov-src",
+        paint: { "raster-opacity": overlayOpacity, "raster-resampling": def.cats ? "nearest" : "linear" } }, before);
+    } else {
+      const data = await loadJson(def.path || "data/vectors/inzai_mesh100m_gi.geojson");
+      if (seq !== overlaySeq) return;
+      map.addSource("ov-src", { type: "geojson", data });
+      let color;
+      if (def.kind === "vector") {
+        color = ["match", ["get", "result"], "01最適地", def.cats[0][1], "02適地", def.cats[0][1], "03不適地", def.cats[1][1], def.cats[2][1]];
+      } else {
+        color = ["interpolate", ["linear"], ["to-number", ["get", def.prop], 0], ...def.stops.flatMap(([v, c]) => [v, c])];
+      }
+      map.addLayer({ id: "ov-fill", type: "fill", source: "ov-src", paint: { "fill-color": color, "fill-opacity": overlayOpacity } }, before);
+    }
+    setLegendStatus("");
+  } catch (err) {
+    console.error(err);
+    if (seq === overlaySeq) setLegendStatus("データを取得できませんでした。");
+  }
+}
+
+function setOverlayOpacity(v) {
+  overlayOpacity = v;
+  if (map.getLayer("ov-image")) map.setPaintProperty("ov-image", "raster-opacity", v);
+  if (map.getLayer("ov-fill")) map.setPaintProperty("ov-fill", "fill-opacity", v);
+}
+
+/* ========== 右パネル ========== */
+
+const side = $("#side");
+let place = null; // { lng, lat, info }
+
+function legendHtml() {
+  if (!activeLayer) return "";
+  const def = LAYERS[activeLayer];
+  let body;
+  if (def.cats) {
+    body = def.cats.map((c) => `<div class="sw"><i style="background:${c[1]}"></i>${esc(c[2] || c[0])}</div>`).join("");
+  } else {
+    body = `<div class="bar" style="background:${gradientCss(def.stops)}"></div>
+            <div class="labels"><span>${esc(def.low)}</span><span>${esc(def.high)}</span></div>`;
+  }
+  return `<div class="legend" id="legend"><b>${esc(def.name)}</b>${body}
+    <div class="muted" id="legend-status"></div>
+    <div class="opac"><label for="opac">透過度</label><input id="opac" type="range" min="0.1" max="1" step="0.05" value="${overlayOpacity}" /></div>
+    <div class="caution">${esc(def.legendNote)}</div></div>`;
+}
+function setLegendStatus(t) { const el = $("#legend-status"); if (el) el.textContent = t; }
+
+function renderLegend() {
+  const host = $("#legend-host");
+  if (!host) return;
+  host.innerHTML = legendHtml();
+  const op = $("#opac");
+  if (op) op.addEventListener("input", (e) => setOverlayOpacity(Number(e.target.value)));
+  document.querySelectorAll("input[name=layer]").forEach((r) => { r.checked = r.value === activeLayer; });
+}
+
+function layerChooserHtml() {
+  const groups = PURPOSES.map((p) => {
+    const rows = p.layers.map((id) => `<div class="layerrow"><input type="radio" name="layer" id="l-${id}" value="${id}" ${id === activeLayer ? "checked" : ""} />
+        <label for="l-${id}">${esc(LAYERS[id].name)}</label></div>`).join("");
+    const pend = p.pending.map(([n, s]) => `<div class="layerrow off"><input type="radio" disabled /><label>${esc(n)}<span class="badge">${esc(s)}</span></label></div>`).join("");
+    return `<div class="purpose"><h3>${esc(p.title)}</h3><div class="sub">${esc(p.sub)}</div>${rows}${pend}</div>`;
+  }).join("");
+  return `<h2>目的から地図を重ねる</h2>
+    <div class="layerrow"><input type="radio" name="layer" id="l-none" value="" ${activeLayer ? "" : "checked"} /><label for="l-none">重ねない</label></div>
+    <div id="legend-host">${legendHtml()}</div>${groups}
+    <p class="sourcenote">背景：地理院タイル。主題図は白井市・印西市周辺のデータを加工して表示しています。</p>`;
+}
+
+const RANK5 = (v) => { const n = Math.max(1, Math.min(5, Math.round(v))); return `<span class="bar5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>${n}`; };
+const pct = (v) => `${Math.round(v * 100)}％`;
+
+function placeHtml() {
+  if (!place) {
+    return `<div class="placebox empty"><h2>地図上で自宅や事業所を選んでください</h2>
+      <p class="muted">その場所の自然の特性と、検討できる対策のヒントが表示されます。</p></div>`;
+  }
+  if (place.loading) return `<div class="placebox"><h2>この場所の特性</h2><p class="muted">読み込み中…</p></div>`;
+  if (place.outside) return `<div class="placebox"><h2>対象外の地図です</h2><p class="muted">印西市・白井市周辺を選んでください。</p></div>`;
+  const i = place.info;
+  const facts = [];
+  const add = (k, v) => { if (v) facts.push(`<dt>${k}</dt><dd>${v}</dd>`); };
+  add("雨庭の向き・不向き", i.infil ? esc(i.infil) : "情報なし");
+  add("水の集まりやすさ", i.twi != null ? RANK5(i.twi) : "情報なし");
+  add("水路との高低差（小さいほど高い値）", i.hand != null ? RANK5(i.hand) : "情報なし");
+  add("水田の割合", i.paddy != null ? pct(i.paddy) : "情報なし");
+  add("森林の割合（約100m）", i.forest != null ? pct(i.forest) : "情報なし");
+  add("市街地の割合（約100m）", i.urban != null ? pct(i.urban) : "情報なし");
+  add("自然的景観の多様度", i.landscape != null ? i.landscape.toFixed(2) : "情報なし");
+  add("土地利用の変化 2020–24", i.dev != null ? ({ "-1": "緑地化等", "0": "変化なし", "1": "都市化" }[Math.round(i.dev)] || "情報なし") : "情報なし");
+  const hints = hintList(i).map((h) => `<div class="hint"><b>${esc(h.title)}</b>${esc(h.text)}<small>${esc(h.caution)}</small>
+      <a href="#" data-zukan="${h.id}">${esc(MEASURES.find((m) => m.id === h.id).title)}を見る</a></div>`).join("");
+  return `<div class="placebox"><h2>この場所の特性</h2>
+      <p class="muted">北緯 ${place.lat.toFixed(5)}／東経 ${place.lng.toFixed(5)}</p><dl class="facts">${facts.join("")}</dl></div>
+    <h2>検討できる対策のヒント</h2>${hints || '<p class="muted">この場所では、表示できる情報からは特徴的なヒントがありません。</p>'}
+    <p class="muted" style="margin:10px 0 16px">推定値にもとづく参考です。実際の対策では現地の確認が必要です。</p>`;
+}
+
+function hintList(i) {
+  const h = [];
+  if (i.infil === "向く") h.push({ id: "rain-garden", title: "雨を地面にしみ込ませる対策", text: "地形・地質からは浸透型の雨庭に向く場所と推定されます。", caution: "土の締まり、地下水位、建物との距離を現地で確認します。" });
+  else if (i.infil === "向きにくい") h.push({ id: "storage", title: "雨を一時的にためる対策", text: "浸透型の雨庭には向きにくい推定です。雨を一時的にためる方法や、周囲の敷地で受け止める案も検討できます。", caution: "現地の排水先を確認してください。" });
+  else if (i.infil) h.push({ id: "rain-garden", title: "雨庭の適否は要確認", text: "区分が判定できていない場所です。", caution: "現地で土や地下水の状態を確認してください。" });
+  // ランクは最高区分(5)に約6割が集中するため、両方が5の場所だけに絞る
+  if ((i.twi ?? 0) >= 5 && (i.hand ?? 0) >= 5) h.push({ id: "storage", title: "雨が集まりやすい地形", text: "水が集まりやすく、水路との高低差も小さい区分の場所です。", caution: "浸水の有無は降雨や排水の状況に左右されます。" });
+  if ((i.paddy ?? 0) >= 0.3) h.push({ id: "paddy", title: "田んぼの水管理", text: "周辺に水田が多い場所です。水の残し方を農家と相談できます。", caution: "田の管理者の同意が必要です。" });
+  if ((i.forest ?? 0) >= 0.4) h.push({ id: "forest", title: "樹林の手入れ", text: "周辺に森林が多い場所です。", caution: "所有者・管理者の確認が必要です。" });
+  if ((i.urban ?? 0) >= 0.6) h.push({ id: "permeable", title: "敷地での浸透設備", text: "周辺は市街地の割合が高い場所です。", caution: "地盤と地下水位を確認します。" });
+  return h;
+}
+
+function renderSide() {
+  side.innerHTML = placeHtml() + layerChooserHtml();
+  side.querySelectorAll("input[name=layer]").forEach((r) => r.addEventListener("change", (e) => setOverlay(e.target.value || null)));
+  const op = $("#opac"); if (op) op.addEventListener("input", (e) => setOverlayOpacity(Number(e.target.value)));
+  side.querySelectorAll("[data-zukan]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); showView("zukan"); scrollToMeasure(a.dataset.zukan); }));
+}
+
+/* ---- 場所の選択 ---- */
+
+let marker = null;
+async function selectPlace(lng, lat, fly) {
+  await mapReady;
+  if (!marker) marker = new maplibregl.Marker({ color: "#c0392b" });
+  marker.setLngLat([lng, lat]).addTo(map);
+  if (fly) map.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 13) });
+  place = { lng, lat, loading: true };
+  renderSide();
+  if (boundary && !turf.booleanPointInPolygon([lng, lat], boundary)) {
+    place = { lng, lat, outside: true };
+    renderSide();
+    return;
+  }
+  const [infilFc, meshFc] = await Promise.all([
+    loadJson("data/vectors/inzai_infiltration_potential.geojson").catch(() => null),
+    loadJson("data/vectors/inzai_mesh100m_gi.geojson").catch(() => null),
+  ]);
+  const safe = (p) => p.catch(() => null);
+  const [twi, hand, paddy, landscape, dev] = await Promise.all([
+    safe(sampleRaster("inzai_twi_rank", lng, lat)), safe(sampleRaster("inzai_hand_rank", lng, lat)),
+    safe(sampleRaster("inzai_paddy_ratio", lng, lat)), safe(sampleRaster("inzai_landscape_diversity", lng, lat)),
+    safe(sampleRaster("inzai_dev_pressure_2020_2024", lng, lat)),
+  ]);
+  const inf = infilFc && featureAt(infilFc, lng, lat);
+  const mesh = meshFc && featureAt(meshFc, lng, lat);
+  const r = inf ? inf.properties.result : null;
+  const infil = !inf ? null : (r === "01最適地" || r === "02適地") ? "向く" : r === "03不適地" ? "向きにくい" : "要確認";
+  const num = (v) => (v === undefined || v === null || Number.isNaN(Number(v)) ? null : Number(v));
+  if (place && place.lng === lng && place.lat === lat) {
+    place = { lng, lat, info: { infil, twi, hand, paddy, landscape, dev,
+      forest: mesh ? num(mesh.properties.forest_frac) : null, urban: mesh ? num(mesh.properties.urban_frac) : null } };
+    renderSide();
+  }
+}
+
+map.on("click", (e) => selectPlace(e.lngLat.lng, e.lngLat.lat, false));
+$("#clear-place").addEventListener("click", () => { place = null; if (marker) marker.remove(); renderSide(); });
+
+const dlg = $("#coord-dialog");
+$("#open-coord").addEventListener("click", () => dlg.showModal());
+$("#coord-cancel").addEventListener("click", () => dlg.close());
+$("#coord-form").addEventListener("submit", () => {
+  const lat = Number($("#coord-lat").value), lng = Number($("#coord-lng").value);
+  if (Number.isFinite(lat) && Number.isFinite(lng)) selectPlace(lng, lat, true);
+});
+
+/* ========== タブ・一覧 ========== */
+
+function showView(name) {
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
+  if (name === "map") setTimeout(() => map.resize(), 0);
+}
+document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+
+function scrollToMeasure(id) {
+  const el = document.getElementById(`m-${id}`);
+  if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.style.outline = "3px solid #ea9b31"; setTimeout(() => (el.style.outline = ""), 1800); }
+}
+
+$("#zukan-cards").innerHTML = MEASURES.map((m) => `<article class="card" id="m-${m.id}">
+  <span class="cat">${esc(m.cat)}</span><h3>${esc(m.title)}</h3><p>${esc(m.text)}</p>
+  <p><b>地図での見方</b><br>${esc(m.look)}</p><p><b>現地で確かめること</b><br>${esc(m.check)}</p>
+  <button type="button" data-layer="${m.layers[0]}">関連する図を地図で見る</button></article>`).join("");
+$("#zukan-cards").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-layer]");
+  if (!b) return;
+  showView("map");
+  setOverlay(b.dataset.layer).then(renderSide);
+});
+
+$("#project-cards").innerHTML = PROJECTS.map((p) => `<article class="card">
+  <span class="dummy">架空の例</span><span class="cat">${esc(p.area)}</span><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p>
+  <p class="muted">関連する対策：${esc(MEASURES.find((m) => m.id === p.measure).title)}</p>
+  <button type="button" data-project="${p.id}">地図で見る</button></article>`).join("");
+$("#project-cards").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-project]");
+  if (!b) return;
+  const p = PROJECTS.find((x) => x.id === b.dataset.project);
+  showView("map");
+  selectPlace(p.lng, p.lat, true);
+});
+
+renderSide();
+</script>
+</body>
+</html>
