@@ -7,4 +7,4 @@
 - 使用技術: MapLibre GL・turf.js・geotiff.js による静的配信（GitHub Pages）
 - 掲載中の活動はすべて架空の例です。
 
-運用（事例の追加・公開・データ追加）は [docs/運用手順.md](docs/運用手順.md) を参照してください。
+運用は [docs/運用手順.md](docs/運用手順.md)、データの出どころは [docs/データ台帳.md](docs/データ台帳.md) を参照してください。
