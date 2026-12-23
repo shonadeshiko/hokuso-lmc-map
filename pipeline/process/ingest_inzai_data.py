@@ -85,6 +85,32 @@ RASTER_DEFS: list[dict] = [
         "resampling": Resampling.nearest,
     },
     {
+        "id": "inzai_jaxa_landcover_2020",
+        "src": "JAXA_HRLC土地被覆_2020_白井印西.tif",
+        "name": "JAXA 土地被覆 2020（白井・印西）",
+        "unit": "分類コード(1-15)",
+        "description": "JAXA高解像度土地利用土地被覆図の分類コード。1水域 2市街地 3水田 4畑 5草地 6-9森林 10裸地等 11竹林 他。",
+        "resampling": Resampling.nearest,
+        "uint8_scale": 1,
+    },
+    {
+        "id": "inzai_jaxa_landcover_2024",
+        "src": "JAXA_HRLC土地被覆_2024_白井印西.tif",
+        "name": "JAXA 土地被覆 2024（白井・印西）",
+        "unit": "分類コード(1-15)",
+        "description": "JAXA高解像度土地利用土地被覆図の分類コード。洪水の流出抑制量(近似)の計算にも使う。",
+        "resampling": Resampling.nearest,
+        "uint8_scale": 1,
+    },
+    {
+        "id": "inzai_dev_pressure_v1_2020_2024",
+        "src": "開発圧v1_2020-2024_白井印西.tif",
+        "name": "開発圧 2020-2024 v1（白井・印西）",
+        "unit": "区分(-1,0,+1)",
+        "description": "開発圧の変化区分(v1データ)。v2との比較用。+1:都市化 0:変化なし -1:緑地化等。",
+        "resampling": Resampling.nearest,
+    },
+    {
         "id": "inzai_gi_terrain_score",
         "src": "GI地形スコア_白井印西.tif",
         "name": "GI地形スコア（白井・印西）",
@@ -120,6 +146,14 @@ VECTOR_DEFS: list[dict] = [
         "src": "メッシュ100m_GI統合浸透込み優先度_白井印西.gpkg",
         "name": "100mメッシュ GI統合（雨水浸透込み・優先度・白井印西）",
         "description": "雨水浸透機能を加味して優先度を再計算した100mメッシュGI統合データ。",
+    },
+    {
+        "id": "inzai_esv250",
+        "src": "esv_mesh250_白井印西.gpkg",
+        "name": "生態系サービス 250mメッシュ（白井・印西）",
+        "description": "標準地域メッシュ250m。炭素蓄積・窒素流出・雨水保持・洪水被害額・土地被覆割合など。"
+        "技術検証版(第三者レビュー未実施)。順位列は千葉県内の相対値。",
+        "post": "esv250",
     },
     {
         "id": "inzai_infiltration_potential",
@@ -273,6 +307,46 @@ def process_rasters() -> list[dict]:
     return catalog
 
 
+# ---- 250mメッシュ(生態系サービス)の整形 ----
+# 画面で使う列だけ残してファイルを軽くする。存在しない列は警告して飛ばす。
+ESV250_KEEP = [
+    "mesh_code", "municipality", "focus_city", "inside_frac", "pop_2020",
+    "lc_water", "lc_urban", "lc_paddy", "lc_crop", "lc_grass", "lc_forest", "lc_bamboo", "lc_other",
+    "carbon_density_tC_ha", "carbon_biomass_tC", "carbon_net_seq_tC_yr", "carbon_value_yen_yr_main",
+    "n_export_kg_yr", "sed_export_t_yr",
+    "swy_infil_ratio", "swy_baseflow_mm",
+    "flood_damage_low_yen", "flood_damage_mid_yen", "flood_damage_high_yen",
+    "flood_biz_damage_mid_yen", "exposed_pop_hazard_any",
+    "canopy_gfw", "green_access_450m", "cooling_dT_C", "habitat_quality", "pest_control_adjacency",
+    "food_value_yen_yr", "timber_value_yen_yr",
+    "supply_equal", "benefit_equal", "quadrant_equal", "robust_guard_freq", "robust_enhance_freq",
+]
+# 色分け用に、値を地域内の百分位(0-1)にした列 "<列>_p" を作る列
+ESV250_PERCENTILE = [
+    "carbon_density_tC_ha", "n_export_kg_yr", "flood_damage_mid_yen", "flood_biz_damage_mid_yen",
+    "cooling_dT_C", "food_value_yen_yr", "exposed_pop_hazard_any",
+]
+
+
+def postprocess_esv250(gdf):
+    missing = [c for c in ESV250_KEEP if c not in gdf.columns]
+    if missing:
+        print("  警告: 次の列が元データにありません（飛ばします）:", ", ".join(missing))
+    keep = [c for c in ESV250_KEEP if c in gdf.columns]
+    gdf = gdf[keep + [gdf.geometry.name]].copy()
+    if "lc_crop" in gdf.columns and "lc_paddy" in gdf.columns:
+        gdf["farmland_frac"] = (gdf["lc_crop"].fillna(0) + gdf["lc_paddy"].fillna(0)).clip(0, 1)
+    for col in ESV250_PERCENTILE:
+        if col in gdf.columns:
+            gdf[f"{col}_p"] = gdf[col].rank(pct=True, method="average").round(3)
+    num = gdf.select_dtypes(include=["float64", "float32"]).columns
+    gdf[num] = gdf[num].round(4)
+    return gdf
+
+
+POSTPROCESSORS = {"esv250": postprocess_esv250}
+
+
 def process_vectors() -> list[dict]:
     catalog = []
     for definition in VECTOR_DEFS:
@@ -295,6 +369,8 @@ def process_vectors() -> list[dict]:
                 )
         if gdf.crs is not None and gdf.crs.to_string() != DST_CRS:
             gdf = gdf.to_crs(DST_CRS)
+        if definition.get("post"):
+            gdf = POSTPROCESSORS[definition["post"]](gdf)
 
         simplify_tolerance = definition.get("simplify_tolerance")
         if simplify_tolerance is not None:

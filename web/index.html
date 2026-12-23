@@ -244,6 +244,53 @@ const LAYERS = {
     stops: [[0, "#f7f7f7"], [0.5, "#969696"], [1, "#252525"]], low: "市街地が少ない", high: "多い（0〜100％）",
     legendNote: "約100mごとに見た市街地の割合です。不浸透面の面積や各敷地の状態は現地で確認します。",
   },
+  carbon: {
+    name: "炭素の蓄積量（推計）", kind: "mesh", vid: "inzai_esv250", prop: "carbon_density_tC_ha_p",
+    stops: [[0, "#f7fcf5"], [0.5, "#74c476"], [1, "#00441b"]], low: "少ない（地域内の相対）", high: "多い",
+    legendNote: "約250mごとの炭素貯留量の推計です。蓄えられている量で、1年間に吸収する量ではありません。係数は仮置きで、現地の測定値ではありません。",
+  },
+  nitrogen: {
+    name: "窒素の流出量（推計）", kind: "mesh", vid: "inzai_esv250", prop: "n_export_kg_yr_p",
+    stops: [[0, "#f7fbff"], [0.5, "#9ecae1"], [1, "#08306b"]], low: "少ない（地域内の相対）", high: "多い",
+    legendNote: "農地や市街地などから河川へ届く窒素の推計（約250m）です。「流出を抑えた量」ではなく、流出の多い場所の目安です。負荷の係数は仮置きです。",
+  },
+  retention: {
+    name: "雨水の保持力", kind: "mesh", vid: "inzai_esv250", prop: "swy_infil_ratio",
+    stops: [[0, "#fff5eb"], [0.5, "#9ecae1"], [1, "#08519c"]], low: "すぐ流れ出る", high: "しみ込み・とどまる（0〜100％）",
+    legendNote: "降った雨のうち、すぐに流れ出ずに土にとどまる割合の推計（約250m、未較正）です。土地被覆と土壌から計算しています。",
+  },
+  floodreg: {
+    name: "洪水の流出抑制量（近似）", kind: "raster", rid: "inzai_flood_regulation",
+    stops: [[0, "#fff5eb"], [40, "#74c476"], [75, "#00441b"]], low: "抑えていない", high: "多く抑える（mm）",
+    legendNote: "100mmの雨が降ったとき、全面が舗装された場合に比べて流出を何mm抑えるかの近似です。土地被覆から計算し、土壌・地形・排水施設は反映していません。実際の洪水の量や範囲を示すものではありません。",
+  },
+  flooddamage: {
+    name: "洪水被害額の見込み（居住用）", kind: "mesh", vid: "inzai_esv250", prop: "flood_damage_mid_yen_p",
+    stops: [[0, "#fff7ec"], [0.5, "#fc8d59"], [1, "#7f0000"]], low: "小さい（地域内の相対）", high: "大きい",
+    legendNote: "想定最大規模の洪水が起きた場合の、居住用の家屋・家庭用品の被害額（中位の見積り・約250m）の相対的な大きさです。事業所・農地・人的被害は含みません。実際の被害を予測するものではありません。",
+  },
+  farmland: {
+    name: "農地（田・畑）の割合", kind: "mesh", vid: "inzai_esv250", prop: "farmland_frac",
+    stops: [[0, "#fffbe6"], [0.5, "#f2c744"], [1, "#8a6100"]], low: "農地が少ない", high: "多い（0〜100％）",
+    legendNote: "約250mごとの水田と畑の合計割合です。集水域ごとの農地率は、流域データの整備後に追加します。",
+  },
+  lc2024: {
+    name: "土地被覆 2024", kind: "raster", rid: "inzai_jaxa_landcover_2024",
+    cats: [[1, "#4a90d9", "水域"], [2, "#7a7a7a", "市街地"], [3, "#f2c744", "水田"], [4, "#d9a05b", "畑"], [5, "#b8d97a", "草地"],
+           [6, "#1a7a3c", "森林"], [7, "#1a7a3c", "森林"], [8, "#1a7a3c", "森林"], [9, "#1a7a3c", "森林"],
+           [10, "#c9b9a0", "裸地等"], [11, "#6bb36b", "竹林"]],
+    legendNote: "衛星画像から分類した土地被覆です。小さな緑地や建物の庭などは、実際と異なることがあります。",
+  },
+  lcchange: {
+    name: "草地・森林の維持と変化 2020→2024", kind: "raster", rid: "inzai_landcover_change_2020_2024",
+    cats: [[2, "#2e9e5b", "草地・森林のまま"], [3, "#c0392b", "草地・森林が減った"], [4, "#4a90d9", "草地・森林が増えた"], [1, "#e5e5e5", "それ以外"]],
+    legendNote: "2時点の土地被覆の比較です。継続年数ではなく、2020年と2024年の2時点だけの違いです。分類の誤差による変化も含みます。",
+  },
+  dev2024v1: {
+    name: "土地利用の変化 2020–2024（旧版v1）", kind: "raster", rid: "inzai_dev_pressure_v1_2020_2024",
+    cats: [[-1, "#2e9e5b", "緑地化等"], [0, "#d4d4d4", "変化なし"], [1, "#a0522d", "都市化"]],
+    legendNote: "開発圧の旧版（v1）の変化区分です。通常は上の最新版（v2）を見てください。",
+  },
   gi: {
     name: "GI地形スコア", kind: "raster", rid: "inzai_gi_terrain_score",
     stops: [[1, "#fff5eb"], [3, "#fd8d3c"], [5, "#7f2704"]], low: "地形の指標が低い", high: "高い（1〜5）",
@@ -263,19 +310,19 @@ const LAYERS = {
 
 // 目的ごとのグループ。pending は未取り込みのデータ（状態ラベルのみ表示）
 const PURPOSES = [
-  { title: "雨水浸透・地下水涵養", sub: "雨を土にしみ込ませる", layers: ["infil"],
-    pending: [["地下水面までの深さ", "掲載準備"], ["雨水浸透機能（推定）", "掲載準備"], ["地下水流線図", "整備中"]] },
-  { title: "水害軽減", sub: "雨をため、流れを遅らせる", layers: ["twi", "hand"],
-    pending: [["洪水調整量", "整備中"]] },
-  { title: "生物多様性", sub: "生きもののすみかを守る", layers: ["landscape"],
-    pending: [["湧水にすむ魚の生息適地", "掲載準備"], ["草原・樹林の継続年数", "掲載準備"]] },
-  { title: "水質浄化", sub: "農地の分布から水質との関係を考える", layers: ["paddy"],
-    pending: [["集水域の農地率", "掲載準備"], ["窒素の流出抑制量", "掲載準備"]] },
-  { title: "脱炭素", sub: "森の分布と炭素の蓄積を考える", layers: ["forest"],
-    pending: [["炭素蓄積量", "掲載準備"]] },
-  { title: "流域・地形・土地利用", sub: "水の行き先や地形を知る", layers: ["urban", "gi"],
+  { title: "雨水浸透・地下水涵養", sub: "雨を土にしみ込ませる", layers: ["infil", "retention"],
+    pending: [["地下水面までの深さ", "掲載準備"], ["地下水流線図", "整備中"]] },
+  { title: "水害軽減", sub: "雨をため、流れを遅らせる", layers: ["twi", "hand", "floodreg", "flooddamage"],
+    pending: [] },
+  { title: "生物多様性", sub: "生きもののすみかを守る", layers: ["landscape", "lcchange"],
+    pending: [["湧水にすむ魚の生息適地", "掲載準備"]] },
+  { title: "水質浄化", sub: "農地の分布から水質との関係を考える", layers: ["paddy", "farmland", "nitrogen"],
+    pending: [["集水域ごとの農地率", "流域データ待ち"]] },
+  { title: "脱炭素", sub: "森の分布と炭素の蓄積を考える", layers: ["forest", "carbon"],
+    pending: [] },
+  { title: "流域・地形・土地利用", sub: "水の行き先や地形を知る", layers: ["urban", "gi", "lc2024"],
     pending: [["支流ごとの流域", "掲載準備"], ["土地の高さ（標高）", "掲載準備"]] },
-  { title: "土地の変化と地形評価", sub: "過去の変化を読み取る", layers: ["dev2024", "dev2022"], pending: [] },
+  { title: "土地の変化と地形評価", sub: "過去の変化を読み取る", layers: ["dev2024", "dev2022", "dev2024v1"], pending: [] },
 ];
 
 const MEASURES = [
@@ -340,6 +387,22 @@ function loadJson(path) {
 
 let rasterCatalog = [];
 const catalogReady = loadJson("data/catalog.json").then((j) => { rasterCatalog = j.rasters || []; }).catch(() => {});
+// 主題図ごとに、データが取り込み済みか(カタログに載っているか)を調べる。未取り込みの図は「掲載準備」と表示する
+let vectorCatalog = [];
+const availReady = Promise.all([
+  catalogReady,
+  loadJson("data/vectors_catalog.json").then((j) => { vectorCatalog = j.vectors || []; }).catch(() => {}),
+]);
+function isAvailable(id) {
+  const d = LAYERS[id];
+  if (!d) return false;
+  if (d.kind === "raster") return rasterCatalog.some((r) => r.id === d.rid);
+  if (d.kind === "mesh" || d.kind === "vector") {
+    const vid = d.vid || (d.path ? null : "inzai_mesh100m_gi");
+    return !vid || vectorCatalog.some((v) => v.id === vid);
+  }
+  return true;
+}
 const imageCache = new Map();
 async function loadImage(rid) {
   if (!imageCache.has(rid)) {
@@ -476,7 +539,7 @@ async function setOverlay(id) {
       map.addLayer({ id: "ov-image", type: "raster", source: "ov-src",
         paint: { "raster-opacity": overlayOpacity, "raster-resampling": def.cats ? "nearest" : "linear" } }, before);
     } else {
-      const data = await loadJson(def.path || "data/vectors/inzai_mesh100m_gi.geojson");
+      const data = await loadJson(def.path || `data/vectors/${def.vid || "inzai_mesh100m_gi"}.geojson`);
       if (seq !== overlaySeq) return;
       map.addSource("ov-src", { type: "geojson", data });
       let color;
@@ -510,7 +573,9 @@ function legendHtml() {
   const def = LAYERS[activeLayer];
   let body;
   if (def.cats) {
-    body = def.cats.map((c) => `<div class="sw"><i style="background:${c[1]}"></i>${esc(c[2] || c[0])}</div>`).join("");
+    const seen = new Set();
+    body = def.cats.filter((c) => { const k = c[2] || c[0]; if (seen.has(k)) return false; seen.add(k); return true; })
+      .map((c) => `<div class="sw"><i style="background:${c[1]}"></i>${esc(c[2] || c[0])}</div>`).join("");
   } else {
     body = `<div class="bar" style="background:${gradientCss(def.stops)}"></div>
             <div class="labels"><span>${esc(def.low)}</span><span>${esc(def.high)}</span></div>`;
@@ -533,8 +598,10 @@ function renderLegend() {
 
 function layerChooserHtml() {
   const groups = PURPOSES.map((p) => {
-    const rows = p.layers.map((id) => `<div class="layerrow"><input type="radio" name="layer" id="l-${id}" value="${id}" ${id === activeLayer ? "checked" : ""} />
-        <label for="l-${id}">${esc(LAYERS[id].name)}</label></div>`).join("");
+    const rows = p.layers.map((id) => isAvailable(id)
+      ? `<div class="layerrow"><input type="radio" name="layer" id="l-${id}" value="${id}" ${id === activeLayer ? "checked" : ""} />
+        <label for="l-${id}">${esc(LAYERS[id].name)}</label></div>`
+      : `<div class="layerrow off"><input type="radio" disabled /><label>${esc(LAYERS[id].name)}<span class="badge">掲載準備</span></label></div>`).join("");
     const pend = p.pending.map(([n, s]) => `<div class="layerrow off"><input type="radio" disabled /><label>${esc(n)}<span class="badge">${esc(s)}</span></label></div>`).join("");
     return `<div class="purpose"><h3>${esc(p.title)}</h3><div class="sub">${esc(p.sub)}</div>${rows}${pend}</div>`;
   }).join("");
@@ -564,6 +631,16 @@ function placeHtml() {
   add("森林の割合（約100m）", i.forest != null ? pct(i.forest) : "情報なし");
   add("市街地の割合（約100m）", i.urban != null ? pct(i.urban) : "情報なし");
   add("自然的景観の多様度", i.landscape != null ? i.landscape.toFixed(2) : "情報なし");
+  // 以下は取り込み済みのデータがある場合だけ表示する（推計値）
+  if (i.esv) {
+    const e = i.esv;
+    add("炭素の蓄積量（推計・約250m）", e.carbon != null ? `約${Math.round(e.carbon)} t/ha` : "");
+    add("雨水の保持力（推計・約250m）", e.retention != null ? pct(e.retention) : "");
+    add("窒素の流出量（推計・約250m）", e.nitrogen != null ? `約${e.nitrogen.toFixed(1)} kg/年` : "");
+    add("農地（田・畑）の割合（約250m）", e.farmland != null ? pct(e.farmland) : "");
+    add("洪水被害額の見込み（居住用・想定最大規模・約250m）", e.damage != null ? (e.damage >= 1e8 ? `約${(e.damage / 1e8).toFixed(1)}億円` : `約${Math.round(e.damage / 1e4).toLocaleString()}万円`) : "");
+  }
+  add("洪水の流出抑制量（近似）", i.floodreg != null ? `約${i.floodreg.toFixed(0)} mm（100mmの雨・全面舗装との差）` : "");
   add("土地利用の変化 2020–24", i.dev != null ? ({ "-1": "緑地化等", "0": "変化なし", "1": "都市化" }[Math.round(i.dev)] || "情報なし") : "情報なし");
   const hints = hintList(i).map((h) => `<div class="hint"><b>${esc(h.title)}</b>${esc(h.text)}<small>${esc(h.caution)}</small>
       <a href="#" data-zukan="${h.id}">${esc(MEASURES.find((m) => m.id === h.id).title)}を見る</a></div>`).join("");
@@ -579,7 +656,7 @@ const safeUrl = (u) => (/^https?:\/\//i.test(u) ? u : null);
 // 事例の任意項目(detail / links / layers)を表示するHTML。右パネルと一覧で共通
 function projectExtraHtml(p) {
   const links = (p.links || []).map((l) => ({ label: l.label, url: safeUrl(l.url) })).filter((l) => l.url && l.label);
-  const layers = (p.layers || []).filter((id) => LAYERS[id]);
+  const layers = (p.layers || []).filter((id) => LAYERS[id] && isAvailable(id));
   return `${p.detail ? `<details class="detail"><summary>詳しい説明</summary><p>${esc(p.detail).replace(/\n/g, "<br>")}</p></details>` : ""}
     ${links.length ? `<p class="links">関連リンク：${links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a>`).join("／")}</p>` : ""}
     ${layers.length ? `<p class="links">関連する図：${layers.map((id) => `<button type="button" class="lnk" data-layer="${id}">${esc(LAYERS[id].name)}</button>`).join(" ")}</p>` : ""}`;
@@ -637,23 +714,29 @@ async function selectPlace(lng, lat, fly) {
     renderSide();
     return;
   }
-  const [infilFc, meshFc] = await Promise.all([
+  const [infilFc, meshFc, esvFc] = await Promise.all([
     loadJson("data/vectors/inzai_infiltration_potential.geojson").catch(() => null),
     loadJson("data/vectors/inzai_mesh100m_gi.geojson").catch(() => null),
+    loadJson("data/vectors/inzai_esv250.geojson").catch(() => null), // 未取り込みならnull
   ]);
   const safe = (p) => p.catch(() => null);
-  const [twi, hand, paddy, landscape, dev] = await Promise.all([
+  const [twi, hand, paddy, landscape, dev, floodreg] = await Promise.all([
     safe(sampleRaster("inzai_twi_rank", lng, lat)), safe(sampleRaster("inzai_hand_rank", lng, lat)),
     safe(sampleRaster("inzai_paddy_ratio", lng, lat)), safe(sampleRaster("inzai_landscape_diversity", lng, lat)),
     safe(sampleRaster("inzai_dev_pressure_2020_2024", lng, lat)),
+    safe(sampleRaster("inzai_flood_regulation", lng, lat)),
   ]);
+  const esvF = esvFc && featureAt(esvFc, lng, lat);
+  const ep = esvF ? esvF.properties : null;
   const inf = infilFc && featureAt(infilFc, lng, lat);
   const mesh = meshFc && featureAt(meshFc, lng, lat);
   const r = inf ? inf.properties.result : null;
   const infil = !inf ? null : (r === "01最適地" || r === "02適地") ? "向く" : r === "03不適地" ? "向きにくい" : "要確認";
   const num = (v) => (v === undefined || v === null || Number.isNaN(Number(v)) ? null : Number(v));
   if (place && place.lng === lng && place.lat === lat) {
-    place = { lng, lat, info: { infil, twi, hand, paddy, landscape, dev,
+    place = { lng, lat, info: { infil, twi, hand, paddy, landscape, dev, floodreg,
+      esv: ep ? { carbon: num(ep.carbon_density_tC_ha), nitrogen: num(ep.n_export_kg_yr), retention: num(ep.swy_infil_ratio),
+                  damage: num(ep.flood_damage_mid_yen), farmland: num(ep.farmland_frac) } : null,
       forest: mesh ? num(mesh.properties.forest_frac) : null, urban: mesh ? num(mesh.properties.urban_frac) : null } };
     renderSide();
   }
@@ -739,6 +822,7 @@ $("#project-cards").addEventListener("click", (e) => {
 });
 
 renderSide();
+availReady.then(() => renderSide()); // 取り込み済みの図が分かったら一覧を更新する
 </script>
 </body>
 </html>

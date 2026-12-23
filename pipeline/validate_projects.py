@@ -13,7 +13,8 @@ STATUSES = {"募集中", "準備中", "実施済み"}
 LNG = (139.95, 140.30)
 LAT = (35.70, 35.92)
 # web/index.html の LAYERS のキー（関連する図）
-LAYERS = {"infil", "twi", "hand", "landscape", "paddy", "forest", "urban", "gi", "dev2024", "dev2022"}
+LAYERS = {"infil", "twi", "hand", "landscape", "paddy", "forest", "urban", "gi", "dev2024", "dev2022",
+          "carbon", "nitrogen", "retention", "floodreg", "flooddamage", "farmland", "lc2024", "lcchange", "dev2024v1"}
 REQUIRED = ["id", "title", "area", "lng", "lat", "measure", "status", "summary"]
 
 
