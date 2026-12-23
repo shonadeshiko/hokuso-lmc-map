@@ -75,6 +75,13 @@ dl.facts dd{margin:0;font-weight:600}
 .legend .sw i{width:12px;height:12px;border-radius:2px;display:inline-block}
 .legend .caution{font-size:12px;color:var(--warn);margin-top:6px}
 .opac{display:flex;align-items:center;gap:8px;font-size:13px;margin-top:6px}
+.near{border:1px solid var(--line);border-radius:6px;padding:8px 12px;margin-top:8px}
+.near h4{margin:0;font-size:14px}
+.near .meta{font-size:12px;color:var(--muted)}
+.near p{margin:2px 0;font-size:13px}
+.near .st{display:inline-block;font-size:11px;border-radius:10px;padding:0 8px;background:#e1f3ec;color:var(--teal);font-weight:700;margin-right:4px}
+.near .st.done{background:#e8eef1;color:var(--muted)}
+.near .st.dm{background:#fff1d6;color:#8a4b00}
 .sourcenote{font-size:12px;color:var(--muted);margin-top:14px}
 
 /* その他ビュー */
@@ -129,6 +136,7 @@ dialog button.primary{background:var(--teal);color:#fff}
         <option value="std">標準地図</option>
         <option value="photo">航空写真</option>
       </select></label>
+      <label><input type="checkbox" id="toggle-projects" checked /> 活動の位置を表示</label>
       <button type="button" id="open-coord">座標入力</button>
       <button type="button" id="clear-place">場所の選択を解除</button>
     </div>
@@ -293,17 +301,9 @@ const MEASURES = [
     check: "地盤の状態、地下水位、隣地との距離を確認します。" },
 ];
 
-// 画面確認用の架空プロジェクト（実在しない）。位置は両市のおおよその中心付近
-const PROJECTS = [
-  { id: "p1", title: "谷津の水位と雨量を記録する", area: "白井市（架空）", lng: 140.062, lat: 35.793, measure: "yatsu",
-    text: "雨のあと谷津に水がどれくらい残るかを調べる、架空の活動例です。水位計の記録整理に参加する想定です。" },
-  { id: "p2", title: "雨庭の入口を清掃し草花を補う", area: "印西市（架空）", lng: 140.146, lat: 35.832, measure: "rain-garden",
-    text: "雨水が流れ込む道を確保し、雨のあとの変化を見る、架空の活動例です。春と秋に各半日を想定しています。" },
-  { id: "p3", title: "里山の草地を手入れする", area: "印西市（架空）", lng: 140.19, lat: 35.80, measure: "forest",
-    text: "農地と林の境で草刈りを行う、架空の活動例です。人数と作業範囲は未定という設定です。" },
-  { id: "p4", title: "田んぼの水の残り方を観察する", area: "白井市（架空）", lng: 140.10, lat: 35.77, measure: "paddy",
-    text: "田の水管理と、水辺の生きものを記録する、架空の活動例です。" },
-];
+// 事例・活動データ(data/projects.json)。読み込み後に PROJECTS へ入る
+let PROJECTS = [];
+const STATUS_ORDER = ["募集中", "準備中", "実施済み"];
 
 /* ========== ユーティリティ ========== */
 
@@ -566,7 +566,26 @@ function placeHtml() {
   return `<div class="placebox"><h2>この場所の特性</h2>
       <p class="muted">北緯 ${place.lat.toFixed(5)}／東経 ${place.lng.toFixed(5)}</p><dl class="facts">${facts.join("")}</dl></div>
     <h2>検討できる対策のヒント</h2>${hints || '<p class="muted">この場所では、表示できる情報からは特徴的なヒントがありません。</p>'}
-    <p class="muted" style="margin:10px 0 16px">推定値にもとづく参考です。実際の対策では現地の確認が必要です。</p>`;
+    <p class="muted" style="margin:10px 0 6px">推定値にもとづく参考です。実際の対策では現地の確認が必要です。</p>
+    ${nearbyHtml()}`;
+}
+
+const NEAR_KM = 5;
+function projectCardHtml(p, km) {
+  const m = MEASURES.find((x) => x.id === p.measure);
+  const dist = km == null ? "" : `・約${km < 1 ? Math.round(km * 10) / 10 : Math.round(km)}km`;
+  return `<div class="near"><h4>${esc(p.title)}</h4>
+    <div class="meta"><span class="st${p.status === "実施済み" ? " done" : ""}">${esc(p.status)}</span>${p.dummy ? '<span class="st dm">架空の例</span>' : ""}${esc(p.area)}${dist}${p.date ? `・${esc(p.date)}` : ""}</div>
+    <p>${esc(p.summary)}</p>
+    ${m ? `<a href="#" data-zukan="${m.id}">${esc(m.title)}を見る</a>` : ""}</div>`;
+}
+function nearbyHtml() {
+  if (!place || !PROJECTS.length) return "";
+  const list = PROJECTS.map((p) => ({ p, km: turf.distance([place.lng, place.lat], [p.lng, p.lat]) }))
+    .filter((x) => x.km <= NEAR_KM).sort((a, b) => a.km - b.km);
+  const body = list.length ? list.map((x) => projectCardHtml(x.p, x.km)).join("")
+    : `<p class="muted">この場所から${NEAR_KM}km以内に、登録された活動はありません。</p>`;
+  return `<h2 style="margin-top:14px">近くの活動（${NEAR_KM}km以内）</h2>${body}<p class="muted" style="margin-top:6px">地図上のオレンジの点が活動の位置です。</p>`;
 }
 
 function hintList(i) {
@@ -626,7 +645,15 @@ async function selectPlace(lng, lat, fly) {
   }
 }
 
-map.on("click", (e) => selectPlace(e.lngLat.lng, e.lngLat.lat, false));
+map.on("click", (e) => {
+  const hit = map.getLayer("projects-circle") ? map.queryRenderedFeatures(e.point, { layers: ["projects-circle"] }) : [];
+  if (hit.length) { const [lng, lat] = hit[0].geometry.coordinates; selectPlace(lng, lat, false); return; }
+  selectPlace(e.lngLat.lng, e.lngLat.lat, false);
+});
+map.on("mousemove", (e) => {
+  if (!map.getLayer("projects-circle")) return;
+  map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["projects-circle"] }).length ? "pointer" : "";
+});
 $("#clear-place").addEventListener("click", () => { place = null; if (marker) marker.remove(); renderSide(); });
 
 const dlg = $("#coord-dialog");
@@ -662,10 +689,31 @@ $("#zukan-cards").addEventListener("click", (e) => {
   setOverlay(b.dataset.layer).then(renderSide);
 });
 
-$("#project-cards").innerHTML = PROJECTS.map((p) => `<article class="card">
-  <span class="dummy">架空の例</span><span class="cat">${esc(p.area)}</span><h3>${esc(p.title)}</h3><p>${esc(p.text)}</p>
-  <p class="muted">関連する対策：${esc(MEASURES.find((m) => m.id === p.measure).title)}</p>
-  <button type="button" data-project="${p.id}">地図で見る</button></article>`).join("");
+function renderProjects() {
+  const sorted = [...PROJECTS].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
+  $("#project-cards").innerHTML = sorted.map((p) => {
+    const m = MEASURES.find((x) => x.id === p.measure);
+    return `<article class="card">${p.dummy ? '<span class="dummy">架空の例</span>' : ""}<span class="cat">${esc(p.status)}・${esc(p.area)}</span>
+      <h3>${esc(p.title)}</h3><p>${esc(p.summary)}</p>
+      <p class="muted">${p.date ? `時期：${esc(p.date)}　` : ""}${m ? `関連する対策：${esc(m.title)}` : ""}</p>
+      <button type="button" data-project="${p.id}">地図で見る</button></article>`;
+  }).join("") || '<p class="muted">登録された活動はまだありません。</p>';
+  if (map.getSource("projects")) map.getSource("projects").setData(projectsGeoJson());
+  if (place && !place.loading) renderSide();
+}
+const projectsGeoJson = () => ({ type: "FeatureCollection", features: PROJECTS.map((p) => ({
+  type: "Feature", properties: { id: p.id }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) });
+
+Promise.all([loadJson("data/projects.json").catch(() => ({ projects: [] })), mapReady]).then(([j]) => {
+  PROJECTS = j.projects || [];
+  map.addSource("projects", { type: "geojson", data: projectsGeoJson() });
+  map.addLayer({ id: "projects-circle", type: "circle", source: "projects",
+    paint: { "circle-radius": 8, "circle-color": "#e8871e", "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+  renderProjects();
+});
+$("#toggle-projects").addEventListener("change", (e) => {
+  if (map.getLayer("projects-circle")) map.setLayoutProperty("projects-circle", "visibility", e.target.checked ? "visible" : "none");
+});
 $("#project-cards").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-project]");
   if (!b) return;
