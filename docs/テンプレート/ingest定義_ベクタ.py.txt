@@ -4,6 +4,7 @@
         "src": "元ファイル名.gpkg",         # data/raw/inzai/vector/ 内（.shp も可）
         "name": "画面に出す名前",
         "description": "説明（1〜2文）",
+        "publish": ["列名"],                # 公開する列。画面で使う列だけを書く（必須）
         # --- 必要なときだけ ---
         # "fix_mojibake": True,            # 日本語の属性が文字化けするとき
         # "simplify_tolerance": 0.0003,    # 重いとき。単位は度（0.0003度＝約30m）
