@@ -121,19 +121,23 @@ RASTER_DEFS: list[dict] = [
     },
 ]
 
-# id, 元ファイル名, 表示名, 説明
+# id, 元ファイル名, 表示名, 説明, publish(公開する列)
+# data/processed/ はそのまま公開され、誰でも取得できる。"publish" には画面(web/index.html)で
+# 使う列だけを書く。書いていない列は出力しない。"publish" 自体が無い定義は出力せずに飛ばす。
 VECTOR_DEFS: list[dict] = [
     {
         "id": "inzai_boundary",
         "src": "白井印西域_行政界+1kmバッファ.gpkg",
         "name": "白井・印西域（行政界+1kmバッファ）",
         "description": "白井市・印西市の行政界に1kmのバッファを加えた範囲のポリゴン。",
+        "publish": ["name"],
     },
     {
         "id": "inzai_mesh100m_gi",
         "src": "メッシュ100m_GI統合_白井印西.gpkg",
         "name": "100mメッシュ GI統合スコア（白井・印西）",
-        "description": "100mメッシュ単位のグリーンインフラ(GI)関連スコア・開発圧・土地被覆割合等の統合データ(高解像度版)。",
+        "description": "100mメッシュ単位のグリーンインフラ(GI)統合データのうち、森林・市街地の割合。",
+        "publish": ["forest_frac", "urban_frac"],
     },
     {
         "id": "inzai_mesh100m_gi_infil",
@@ -151,9 +155,13 @@ VECTOR_DEFS: list[dict] = [
         "id": "inzai_esv250",
         "src": "esv_mesh250_白井印西.gpkg",
         "name": "生態系サービス 250mメッシュ（白井・印西）",
-        "description": "標準地域メッシュ250m。炭素蓄積・窒素流出・雨水保持・洪水被害額・土地被覆割合など。"
-        "技術検証版(第三者レビュー未実施)。順位列は千葉県内の相対値。",
+        "description": "標準地域メッシュ250m。炭素蓄積・窒素流出・雨水保持・洪水被害額・農地割合。"
+        "技術検証版(第三者レビュー未実施)。",
         "post": "esv250",
+        "publish": [
+            "carbon_density_tC_ha", "carbon_density_tC_ha_p", "n_export_kg_yr", "n_export_kg_yr_p",
+            "swy_infil_ratio", "flood_damage_mid_yen", "flood_damage_mid_yen_p", "farmland_frac",
+        ],
     },
     {
         "id": "inzai_infiltration_potential",
@@ -165,6 +173,7 @@ VECTOR_DEFS: list[dict] = [
         # (実際はUTF-8encodeなのにfiona/pyogrioがlatin1として復号している)ため、
         # 文字列列をlatin1で再エンコードしutf-8で読み直して文字化けを直す。
         "fix_mojibake": True,
+        "publish": ["result"],
         # 地形分類由来のポリゴンで頂点数が非常に多く(2,031件で約50万頂点)、
         # 無圧縮だと34MB近くになる。0.0003度(約30m)まで単純化して約8MBに
         # 軽量化する(このレイヤは参考情報の県全域オーバーレイのため、
@@ -308,24 +317,13 @@ def process_rasters() -> list[dict]:
 
 
 # ---- 250mメッシュ(生態系サービス)の整形 ----
-# 画面で使う列だけ残してファイルを軽くする。存在しない列は警告して飛ばす。
+# 計算に使う列だけ残す。存在しない列は警告して飛ばす。公開する列は VECTOR_DEFS の "publish" で絞る。
 ESV250_KEEP = [
-    "mesh_code", "municipality", "focus_city", "inside_frac", "pop_2020",
-    "lc_water", "lc_urban", "lc_paddy", "lc_crop", "lc_grass", "lc_forest", "lc_bamboo", "lc_other",
-    "carbon_density_tC_ha", "carbon_biomass_tC", "carbon_net_seq_tC_yr", "carbon_value_yen_yr_main",
-    "n_export_kg_yr", "sed_export_t_yr",
-    "swy_infil_ratio", "swy_baseflow_mm",
-    "flood_damage_low_yen", "flood_damage_mid_yen", "flood_damage_high_yen",
-    "flood_biz_damage_mid_yen", "exposed_pop_hazard_any",
-    "canopy_gfw", "green_access_450m", "cooling_dT_C", "habitat_quality", "pest_control_adjacency",
-    "food_value_yen_yr", "timber_value_yen_yr",
-    "supply_equal", "benefit_equal", "quadrant_equal", "robust_guard_freq", "robust_enhance_freq",
+    "lc_paddy", "lc_crop",
+    "carbon_density_tC_ha", "n_export_kg_yr", "swy_infil_ratio", "flood_damage_mid_yen",
 ]
 # 色分け用に、値を地域内の百分位(0-1)にした列 "<列>_p" を作る列
-ESV250_PERCENTILE = [
-    "carbon_density_tC_ha", "n_export_kg_yr", "flood_damage_mid_yen", "flood_biz_damage_mid_yen",
-    "cooling_dT_C", "food_value_yen_yr", "exposed_pop_hazard_any",
-]
+ESV250_PERCENTILE = ["carbon_density_tC_ha", "n_export_kg_yr", "flood_damage_mid_yen"]
 
 
 def postprocess_esv250(gdf):
@@ -351,12 +349,23 @@ def postprocess_esv250(gdf):
 POSTPROCESSORS = {"esv250": postprocess_esv250}
 
 
+def select_public_columns(gdf, publish: list[str]):
+    """公開する列だけを残す。元データに無い列は警告して飛ばす。"""
+    missing = [c for c in publish if c not in gdf.columns]
+    if missing:
+        print("  警告: publish の次の列がありません（飛ばします）:", ", ".join(missing))
+    return gdf[[c for c in publish if c in gdf.columns] + [gdf.geometry.name]].copy()
+
+
 def process_vectors() -> list[dict]:
     catalog = []
     for definition in VECTOR_DEFS:
         src_path = RAW_DIR / "vector" / definition["src"]
         if not src_path.exists():
             print(f"スキップ（未取得）: {src_path}")
+            continue
+        if "publish" not in definition:
+            print(f"スキップ（公開する列 publish が未指定）: {definition['id']}")
             continue
 
         dst_path = VECTORS_DIR / f"{definition['id']}.geojson"
@@ -375,6 +384,7 @@ def process_vectors() -> list[dict]:
             gdf = gdf.to_crs(DST_CRS)
         if definition.get("post"):
             gdf = POSTPROCESSORS[definition["post"]](gdf)
+        gdf = select_public_columns(gdf, definition["publish"])
 
         simplify_tolerance = definition.get("simplify_tolerance")
         if simplify_tolerance is not None:
