@@ -44,12 +44,18 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .filters{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#fff;border-bottom:1px solid var(--line);padding:10px 24px;flex-shrink:0}
 .filters h1{font-size:20px;margin-right:auto}
 .filters select,.filters button,dialog input{padding:6px 10px;border:1px solid #afc1c9;border-radius:4px;background:#fff}
+.filters button.off{background:#eef2f4;color:var(--muted)}
 .filters button:hover{border-color:var(--teal);color:var(--teal)}
-.atlas{flex:1;min-height:0;display:grid;grid-template-columns:clamp(320px,26%,420px) minmax(0,1fr) clamp(320px,26%,420px);grid-template-areas:"place map layers"}
+.atlas{flex:1;min-height:0;display:grid;grid-template-columns:clamp(260px,21%,340px) minmax(0,1fr) clamp(260px,21%,340px);grid-template-areas:"place map layers"}
+.atlas.hide-place{grid-template-columns:0 minmax(0,1fr) clamp(260px,21%,340px)}
+.atlas.hide-layers{grid-template-columns:clamp(260px,21%,340px) minmax(0,1fr) 0}
+.atlas.hide-place.hide-layers{grid-template-columns:0 minmax(0,1fr) 0}
+.atlas.hide-place #place,.atlas.hide-layers #side{display:none}
+.atlas.hide-place #place{border:0}
 #map{grid-area:map}
 #place{grid-area:place;border-right:1px solid var(--line)}
 #side{grid-area:layers}
-#map{min-height:420px;background:#e6f0f0}
+#map{min-height:420px;min-width:0;background:#e6f0f0}
 .side{background:#fff;border-left:1px solid var(--line);padding:18px 22px;overflow-y:auto}
 .side h2{font-size:18px;margin-bottom:6px}
 .side h3{font-size:15px;margin:14px 0 4px}
@@ -118,11 +124,30 @@ dialog button.primary{background:var(--teal);color:#fff}
 
 @media (max-width:900px){
   header{flex-wrap:wrap;padding:8px 14px}
-  nav{gap:14px;flex-wrap:wrap}
-  .atlas{grid-template-columns:1fr;grid-template-rows:minmax(360px,55vh) auto auto;grid-template-areas:"map" "place" "layers"}
-  .side{border-left:0;border-top:1px solid var(--line)}
-  #place{border-right:0}
-  .filters{padding:8px 14px}
+  nav{gap:12px;flex-wrap:nowrap;overflow-x:auto;max-width:100%}
+  nav button{white-space:nowrap;font-size:13px}
+  /* 地図の画面は全体を縦にスクロールし、地図は上に固定して、下の一覧を操作しても見えるようにする */
+  #view-map.active{display:block;overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .atlas{display:block}
+  #map{position:sticky;top:0;z-index:3;height:52vh;min-height:300px}
+  .side{border-left:0;border-top:1px solid var(--line);overflow:visible;padding:14px 16px}
+  #place{border-right:0;scroll-margin-top:52vh}
+  .filters{padding:8px 14px;gap:8px 12px}
+  .filters h1{display:none}
+  .filters .panel-toggle{display:none}
+  .filters button,.filters select{padding:8px 12px}
+  .layerrow{padding:9px 0}
+  dl.facts{grid-template-columns:1fr 1fr}
+  .page{padding:20px 14px 48px}
+}
+@media (max-width:480px){
+  header{padding:6px 10px}
+  header .brand span{display:none}
+  nav{gap:10px}
+  nav button{font-size:12.5px}
+  .brand{gap:6px}
+  #map{height:46vh}
+  #place{scroll-margin-top:46vh}
 }
 </style>
 </head>
@@ -149,8 +174,10 @@ dialog button.primary{background:var(--teal);color:#fff}
       <label><input type="checkbox" id="toggle-projects" checked /> 活動の位置を表示</label>
       <button type="button" id="open-coord">座標入力</button>
       <button type="button" id="clear-place">場所の選択を解除</button>
+      <button type="button" class="panel-toggle" id="tg-place" aria-pressed="true">左パネル</button>
+      <button type="button" class="panel-toggle" id="tg-layers" aria-pressed="true">右パネル</button>
     </div>
-    <div class="atlas">
+    <div class="atlas" id="atlas">
       <aside class="side" id="place" aria-label="この場所の特性"></aside>
       <div id="map" aria-label="地図"></div>
       <aside class="side" id="side" aria-label="地図に重ねる図"></aside>
@@ -770,6 +797,17 @@ $("#coord-form").addEventListener("submit", () => {
 
 /* ========== タブ・一覧 ========== */
 
+// 広い画面では、左右のパネルを隠して地図を大きくできる
+[["place", "tg-place"], ["layers", "tg-layers"]].forEach(([k, id]) => {
+  $(`#${id}`).addEventListener("click", (e) => {
+    const hidden = $("#atlas").classList.toggle(`hide-${k}`);
+    e.currentTarget.setAttribute("aria-pressed", String(!hidden));
+    e.currentTarget.classList.toggle("off", hidden);
+    setTimeout(() => map.resize(), 50);
+  });
+});
+const isNarrow = () => window.matchMedia("(max-width:900px)").matches;
+
 function showView(name) {
   document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${name}`));
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
@@ -803,7 +841,10 @@ function renderProjects() {
       <button type="button" data-project="${p.id}">地図で見る</button></article>`;
   }).join("") || '<p class="muted">登録された活動はまだありません。</p>';
   if (map.getSource("projects")) map.getSource("projects").setData(projectsGeoJson());
-  if (place && !place.loading) renderSide();
+  if (place && !place.loading) {
+    renderSide();
+    if (isNarrow()) placePane.scrollIntoView({ behavior: "smooth", block: "start" }); // 狭い画面では、場所を選んだら特性まで送る
+  }
 }
 const projectsGeoJson = () => ({ type: "FeatureCollection", features: PROJECTS.map((p) => ({
   type: "Feature", properties: { id: p.id }, geometry: { type: "Point", coordinates: [p.lng, p.lat] } })) });
