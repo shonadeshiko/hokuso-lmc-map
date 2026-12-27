@@ -67,13 +67,6 @@
       "scale": 1
     },
     {
-      "id": "inzai_dev_pressure_v1_2020_2024",
-      "name": "開発圧 2020-2024 v1（白井・印西）",
-      "unit": "区分(-1,0,+1)",
-      "description": "開発圧の変化区分(v1データ)。v2との比較用。+1:都市化 0:変化なし -1:緑地化等。",
-      "path": "rasters/inzai_dev_pressure_v1_2020_2024.tif"
-    },
-    {
       "id": "inzai_landcover_change_2020_2024",
       "name": "草地・森林の維持と変化 2020→2024（白井・印西）",
       "unit": "区分(1-4)",

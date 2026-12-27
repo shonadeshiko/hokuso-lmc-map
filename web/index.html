@@ -6,6 +6,8 @@
 <title>北総の水と緑｜印西・白井のグリーンインフラマップ（試作）</title>
 <meta name="description" content="自宅や事業所の周辺の自然の特性を地図で調べ、雨水浸透や水害軽減などの対策を探せます。掲載する活動は架空の例です。" />
 <meta name="robots" content="noindex,nofollow" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="preconnect" href="https://cyberjapandata.gsi.go.jp" crossorigin />
 <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@turf/turf@6.5.0/turf.min.js"></script>
@@ -287,11 +289,6 @@ const LAYERS = {
     cats: [[2, "#2e9e5b", "草地・森林のまま"], [3, "#c0392b", "草地・森林が減った"], [4, "#4a90d9", "草地・森林が増えた"], [1, "#e5e5e5", "それ以外"]],
     legendNote: "2時点の土地被覆の比較です。継続年数ではなく、2020年と2024年の2時点だけの違いです。分類の誤差による変化も含みます。",
   },
-  dev2024v1: {
-    name: "土地利用の変化 2020–2024（旧版v1）", kind: "raster", rid: "inzai_dev_pressure_v1_2020_2024",
-    cats: [[-1, "#2e9e5b", "緑地化等"], [0, "#d4d4d4", "変化なし"], [1, "#a0522d", "都市化"]],
-    legendNote: "開発圧の旧版（v1）の変化区分です。通常は上の最新版（v2）を見てください。",
-  },
   gi: {
     name: "GI地形スコア", kind: "raster", rid: "inzai_gi_terrain_score",
     stops: [[1, "#fff5eb"], [3, "#fd8d3c"], [5, "#7f2704"]], low: "地形の指標が低い", high: "高い（1〜5）",
@@ -323,7 +320,7 @@ const PURPOSES = [
     pending: [] },
   { title: "流域・地形・土地利用", sub: "水の行き先や地形を知る", layers: ["urban", "gi", "lc2024"],
     pending: [["支流ごとの流域", "掲載準備"], ["土地の高さ（標高）", "掲載準備"]] },
-  { title: "土地の変化と地形評価", sub: "過去の変化を読み取る", layers: ["dev2024", "dev2022", "dev2024v1"], pending: [] },
+  { title: "土地の変化と地形評価", sub: "過去の変化を読み取る", layers: ["dev2024", "dev2022"], pending: [] },
 ];
 
 const MEASURES = [
@@ -823,6 +820,10 @@ $("#project-cards").addEventListener("click", (e) => {
 });
 
 renderSide();
+// 地図の表示後、場所選択で使う大きなデータを空き時間に先読みする（クリック時の待ちを減らす）
+mapReady.then(() => (window.requestIdleCallback || setTimeout)(() => {
+  ["inzai_infiltration_potential", "inzai_mesh100m_gi", "inzai_esv250"].forEach((v) => loadJson(`data/vectors/${v}.geojson`).catch(() => {}));
+}, { timeout: 3000 }));
 availReady.then(() => renderSide()); // 取り込み済みの図が分かったら一覧を更新する
 </script>
 </body>

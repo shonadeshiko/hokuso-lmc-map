@@ -103,14 +103,6 @@ RASTER_DEFS: list[dict] = [
         "uint8_scale": 1,
     },
     {
-        "id": "inzai_dev_pressure_v1_2020_2024",
-        "src": "開発圧v1_2020-2024_白井印西.tif",
-        "name": "開発圧 2020-2024 v1（白井・印西）",
-        "unit": "区分(-1,0,+1)",
-        "description": "開発圧の変化区分(v1データ)。v2との比較用。+1:都市化 0:変化なし -1:緑地化等。",
-        "resampling": Resampling.nearest,
-    },
-    {
         "id": "inzai_gi_terrain_score",
         "src": "GI地形スコア_白井印西.tif",
         "name": "GI地形スコア（白井・印西）",
@@ -418,6 +410,10 @@ def main() -> None:
 
     merge_catalog(PROCESSED_DIR / "catalog.json", raster_entries, "rasters")
     merge_catalog(PROCESSED_DIR / "vectors_catalog.json", vector_entries, "vectors")
+
+    # 表示を速くするため、画面で使わない属性を落として座標を丸める
+    from optimize_vectors import main as optimize_vectors
+    optimize_vectors()
 
     print("\nカタログ更新完了")
 
