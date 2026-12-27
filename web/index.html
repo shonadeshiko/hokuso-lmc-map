@@ -45,7 +45,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .filters h1{font-size:20px;margin-right:auto}
 .filters select,.filters button,dialog input{padding:6px 10px;border:1px solid #afc1c9;border-radius:4px;background:#fff}
 .filters button:hover{border-color:var(--teal);color:var(--teal)}
-.atlas{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,34%,520px)}
+.atlas{flex:1;min-height:0;display:grid;grid-template-columns:clamp(320px,26%,420px) minmax(0,1fr) clamp(320px,26%,420px);grid-template-areas:"place map layers"}
+#map{grid-area:map}
+#place{grid-area:place;border-right:1px solid var(--line)}
+#side{grid-area:layers}
 #map{min-height:420px;background:#e6f0f0}
 .side{background:#fff;border-left:1px solid var(--line);padding:18px 22px;overflow-y:auto}
 .side h2{font-size:18px;margin-bottom:6px}
@@ -116,8 +119,9 @@ dialog button.primary{background:var(--teal);color:#fff}
 @media (max-width:900px){
   header{flex-wrap:wrap;padding:8px 14px}
   nav{gap:14px;flex-wrap:wrap}
-  .atlas{grid-template-columns:1fr;grid-template-rows:minmax(360px,55vh) auto}
+  .atlas{grid-template-columns:1fr;grid-template-rows:minmax(360px,55vh) auto auto;grid-template-areas:"map" "place" "layers"}
   .side{border-left:0;border-top:1px solid var(--line)}
+  #place{border-right:0}
   .filters{padding:8px 14px}
 }
 </style>
@@ -147,8 +151,9 @@ dialog button.primary{background:var(--teal);color:#fff}
       <button type="button" id="clear-place">場所の選択を解除</button>
     </div>
     <div class="atlas">
+      <aside class="side" id="place" aria-label="この場所の特性"></aside>
       <div id="map" aria-label="地図"></div>
-      <aside class="side" id="side"></aside>
+      <aside class="side" id="side" aria-label="地図に重ねる図"></aside>
     </div>
   </section>
 
@@ -170,7 +175,7 @@ dialog button.primary{background:var(--teal);color:#fff}
     <h3>調べ方</h3>
     <ol>
       <li>「地図で調べる」で、自宅や事業所のある場所を地図上でクリックします（座標入力も使えます）。</li>
-      <li>右側に、その場所の自然の特性と、検討できる対策のヒントが出ます。</li>
+      <li>左側に、その場所の自然の特性と、検討できる対策のヒントが出ます。</li>
       <li>右側の「目的から地図を重ねる」で、気になる項目を選ぶと地図に色が重なります。</li>
       <li>気になる対策は「対策図鑑」で詳しく見られます。</li>
     </ol>
@@ -561,9 +566,10 @@ function setOverlayOpacity(v) {
   if (map.getLayer("ov-fill")) map.setPaintProperty("ov-fill", "fill-opacity", v);
 }
 
-/* ========== 右パネル ========== */
+/* ========== 左右パネル ========== */
 
 const side = $("#side");
+const placePane = $("#place");
 let place = null; // { lng, lat, info }
 
 function legendHtml() {
@@ -651,7 +657,7 @@ function placeHtml() {
 
 const NEAR_KM = 5;
 const safeUrl = (u) => (/^https?:\/\//i.test(u) ? u : null);
-// 事例の任意項目(detail / links / layers)を表示するHTML。右パネルと一覧で共通
+// 事例の任意項目(detail / links / layers)を表示するHTML。場所パネルと一覧で共通
 function projectExtraHtml(p) {
   const links = (p.links || []).map((l) => ({ label: l.label, url: safeUrl(l.url) })).filter((l) => l.url && l.label);
   const layers = (p.layers || []).filter((id) => LAYERS[id] && isAvailable(id));
@@ -690,7 +696,10 @@ function hintList(i) {
 }
 
 function renderSide() {
-  side.innerHTML = placeHtml() + layerChooserHtml();
+  placePane.innerHTML = placeHtml();
+  side.innerHTML = layerChooserHtml();
+  placePane.querySelectorAll("button[data-layer]").forEach((b) => b.addEventListener("click", () => setOverlay(b.dataset.layer).then(renderSide)));
+  placePane.querySelectorAll("[data-zukan]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); showView("zukan"); scrollToMeasure(a.dataset.zukan); }));
   side.querySelectorAll("input[name=layer]").forEach((r) => r.addEventListener("change", (e) => setOverlay(e.target.value || null)));
   const op = $("#opac"); if (op) op.addEventListener("input", (e) => setOverlayOpacity(Number(e.target.value)));
   side.querySelectorAll("button[data-layer]").forEach((b) => b.addEventListener("click", () => setOverlay(b.dataset.layer).then(renderSide)));
